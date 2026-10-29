@@ -55,7 +55,8 @@ fun AuthScreen(
         IdTextField(
             value = id,
             onValueChange = { newVal -> id = newVal },
-            enabled = authState is AuthState.AuthIdInputRequest,
+            enabled = authState is AuthState.AuthIdInputRequest || authState is AuthState.Error,
+            errorMessage = (authState as? AuthState.Error)?.message,
             onDone = { authViewModel.submitId(id, activity) }
         )
     }

@@ -75,7 +75,7 @@ class AuthViewModel : ViewModel() {
         _authState.value = AuthState.Loading
 
         val actionCodeSettings = ActionCodeSettings.newBuilder()
-            .setUrl("TBD")
+            .setUrl("https://testament-f6532.firebaseapp.com")
             .setHandleCodeInApp(true)
             .setAndroidPackageName("com.tbd.testament", true, null)
             .build()

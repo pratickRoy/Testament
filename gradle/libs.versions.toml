@@ -10,7 +10,7 @@ kotlin = "2.2.10"
 composeBom = "2026.02.01"
 navigationCompose = "2.7.7"
 lifecycleViewmodelCompose = "2.8.2"
-firebaseAuthKtx = "22.3.1"
+firebaseAuthKtx = "23.2.1"
 googleServices = "4.4.1"
 
 [libraries]
