@@ -1,122 +1,162 @@
 package com.tbd.testament.auth
 
+import android.app.Activity
 import android.util.Patterns
 import androidx.lifecycle.ViewModel
-import com.tbd.testament.MainActivity
-import com.google.firebase.FirebaseException
-import com.google.firebase.auth.ActionCodeSettings
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.PhoneAuthCredential
-import com.google.firebase.auth.PhoneAuthOptions
-import com.google.firebase.auth.PhoneAuthProvider
+import androidx.lifecycle.viewModelScope
+import com.tbd.testament.BadRequestException
+import com.tbd.testament.TestamentException
+import com.tbd.testament.auth.data.AuthRepository
+import com.tbd.testament.auth.data.EmailLinkInbox
+import com.tbd.testament.auth.data.PhoneVerificationEvent
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
-sealed class AuthState {
-    object AuthIdInputRequest : AuthState()
-    data class PhoneOtpSent(val phone: String, val verificationId: String) : AuthState()
-    data class EmailLinkSent(val emailId: String) : AuthState()
-    object Loading : AuthState()
-    object Success : AuthState()
-    data class Error(val message: String) : AuthState()
-}
-class AuthViewModel : ViewModel() {
+@HiltViewModel
+class AuthViewModel @Inject constructor(
+    private val authRepository: AuthRepository,
+    private val emailLinkInbox: EmailLinkInbox,
+) : ViewModel() {
 
-    private val auth by lazy { FirebaseAuth.getInstance() }
+    private val _state = MutableStateFlow(
+        AuthState(step = if (authRepository.isSignedIn) AuthStep.Authenticated else AuthStep.EnterId)
+    )
+    val state: StateFlow<AuthState> = _state.asStateFlow()
 
-    private val _authState = MutableStateFlow<AuthState>(AuthState.AuthIdInputRequest);
-    val authState : StateFlow<AuthState> = _authState.asStateFlow()
+    // The request in progress. Starting a new one or going back cancels it,
+    // so a late result can't overwrite the current screen.
+    private var requestJob: Job? = null
 
-    fun submitId(id : String, activity: MainActivity) {
-
-        if (Patterns.PHONE.matcher(id).matches()) {
-            sendPhoneOtp(id, activity)
-        } else if (Patterns.EMAIL_ADDRESS.matcher(id).matches()) {
-            sendEmailLink(id)
-        } else {
-            _authState.value = AuthState.Error("Please enter valid phone/email address");
+    init {
+        // Sign-in links opened while (or before) this screen is showing
+        viewModelScope.launch {
+            emailLinkInbox.link.filterNotNull().collect {
+                emailLinkInbox.take()?.let(::onEmailLinkOpened)
+            }
         }
     }
 
-    fun sendPhoneOtp(phoneNumber: String, activity: MainActivity) {
+    fun submitId(input: String, activity: Activity) {
+        val current = _state.value
+        if (current.step !is AuthStep.EnterId || current.isLoading) return
 
-        _authState.value = AuthState.Loading
+        val id = input.trim()
+        val phoneNumber = normalizePhoneNumber(id)
 
-        val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
-            override fun onVerificationCompleted(credential: PhoneAuthCredential) {
-                signInWithPhoneCredential(credential)
-            }
-
-            override fun onVerificationFailed(exception: FirebaseException) {
-                _authState.value = AuthState.Error(exception.localizedMessage ?: "SMS Verification Failed")
-            }
-
-            override fun onCodeSent(verificationId: String, token: PhoneAuthProvider.ForceResendingToken) {
-                _authState.value = AuthState.PhoneOtpSent(phoneNumber, verificationId);
-            }
-
-        }
-
-        val options = PhoneAuthOptions
-            .newBuilder(auth)
-            .setPhoneNumber(phoneNumber)
-            .setCallbacks(callbacks)
-            .setActivity(activity)
-            .setTimeout(60L, TimeUnit.SECONDS)
-            .build()
-
-        PhoneAuthProvider.verifyPhoneNumber(options)
-    }
-
-    fun sendEmailLink(emailId: String) {
-
-        _authState.value = AuthState.Loading
-
-        val actionCodeSettings = ActionCodeSettings.newBuilder()
-            .setUrl("https://testament-f6532.firebaseapp.com")
-            .setHandleCodeInApp(true)
-            .setAndroidPackageName("com.tbd.testament", true, null)
-            .build()
-
-        auth.sendSignInLinkToEmail(emailId, actionCodeSettings)
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    _authState.value = AuthState.EmailLinkSent(emailId)
-                } else {
-                    _authState.value = AuthState.Error(task.exception?.localizedMessage ?: "Email Verification Failed")
-                }
-            }
-    }
-
-    fun manuallyVerifyPhoneOtp(verificationId: String, otpId: String) {
-
-        _authState.value = AuthState.Loading
-
-        try {
-            val credential = PhoneAuthProvider.getCredential(verificationId, otpId)
-            signInWithPhoneCredential(credential)
-        } catch (_: Exception) {
-            _authState.value = AuthState.Error("SMS Verification Failed")
+        when {
+            isEmail(id) -> sendEmailLink(id)
+            phoneNumber != null -> sendPhoneOtp(phoneNumber, activity, resend = false)
+            else -> _state.update { it.exception(BadRequestException(AuthErrorCode.INVALID_ID)) }
         }
     }
 
-    fun signInWithPhoneCredential(credential: PhoneAuthCredential) {
+    fun verifyOtp(code: String) {
+        val current = _state.value
+        val step = current.step as? AuthStep.EnterOtp ?: return
+        if (current.isLoading) return
 
-        _authState.value = AuthState.Loading
-
-        auth.signInWithCredential(credential)
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    _authState.value = AuthState.Success
-                } else {
-                    _authState.value = AuthState.Error(task.exception?.localizedMessage ?: "AuthN Failed")
-                }
-            }
+        launchRequest {
+            authRepository.signInWithOtp(step.verificationId, code)
+            _state.update { it.moveTo(AuthStep.Authenticated) }
+        }
     }
 
+    fun resendOtp(activity: Activity) {
+        val current = _state.value
+        val step = current.step as? AuthStep.EnterOtp ?: return
+        if (current.isLoading) return
+
+        sendPhoneOtp(step.phoneNumber, activity, resend = true)
+    }
+
+    fun confirmEmail(input: String) {
+        val current = _state.value
+        val step = current.step as? AuthStep.ConfirmEmail ?: return
+        if (current.isLoading) return
+
+        val email = input.trim()
+        if (!isEmail(email)) {
+            _state.update { it.exception(BadRequestException(AuthErrorCode.INVALID_ID)) }
+            return
+        }
+        signInWithEmailLink(email, step.link)
+    }
+
+    /** Back to the start, cancelling anything in progress. */
     fun reset() {
-        _authState.value = AuthState.AuthIdInputRequest
+        requestJob?.cancel()
+        requestJob = null
+        _state.value = AuthState()
+    }
+
+    private fun sendPhoneOtp(phoneNumber: String, activity: Activity, resend: Boolean) = launchRequest {
+        // Keeps listening after the code is sent, in case Firebase reads the SMS by itself
+        authRepository.verifyPhoneNumber(phoneNumber, activity, resend).collect { event ->
+            when (event) {
+                is PhoneVerificationEvent.CodeSent ->
+                    _state.update { it.moveTo(AuthStep.EnterOtp(phoneNumber, event.verificationId)) }
+
+                PhoneVerificationEvent.Verified ->
+                    _state.update { it.moveTo(AuthStep.Authenticated) }
+            }
+        }
+    }
+
+    private fun sendEmailLink(email: String) = launchRequest {
+        authRepository.sendEmailLink(email)
+        _state.update { it.moveTo(AuthStep.VerifyEmail(email)) }
+    }
+
+    private fun onEmailLinkOpened(uri: String) {
+        val link = authRepository.extractEmailSignInLink(uri) ?: return
+        if (_state.value.step is AuthStep.Authenticated) return
+
+        val email = authRepository.pendingEmail
+        if (email == null) {
+            // Link opened on a device that didn't request it (or after a reinstall)
+            requestJob?.cancel()
+            _state.value = AuthState(step = AuthStep.ConfirmEmail(link))
+            return
+        }
+        signInWithEmailLink(email, link)
+    }
+
+    private fun signInWithEmailLink(email: String, link: String) = launchRequest {
+        authRepository.signInWithEmailLink(email, link)
+        _state.update { it.moveTo(AuthStep.Authenticated) }
+    }
+
+    /** Shows loading, runs [block], and shows any TestamentException it throws. */
+    private fun launchRequest(block: suspend () -> Unit) {
+        requestJob?.cancel()
+        _state.update { it.loading() }
+        requestJob = viewModelScope.launch {
+            try {
+                block()
+                // Stop loading if the request ended without moving to another step
+                _state.update { if (it.isLoading) it.copyState(it.step, false, null) else it }
+            } catch (e: TestamentException) {
+                _state.update { it.exception(e) }
+            }
+        }
+    }
+
+    private fun isEmail(input: String) = Patterns.EMAIL_ADDRESS.matcher(input).matches()
+
+    /** Returns the number in E.164 format (+<country code><number>), or null if it isn't one. */
+    private fun normalizePhoneNumber(input: String): String? {
+        val compact = input.filterNot { it == ' ' || it == '-' || it == '(' || it == ')' }
+        return compact.takeIf { E164.matches(it) }
+    }
+
+    private companion object {
+        val E164 = Regex("^\\+[1-9]\\d{6,14}$")
     }
 }

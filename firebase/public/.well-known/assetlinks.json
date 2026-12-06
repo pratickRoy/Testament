@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.tbd.testament",
+      "sha256_cert_fingerprints": ["E3:4E:1C:F0:75:33:6C:A9:A9:88:EA:91:D7:C9:5F:92:74:E4:A7:BA:92:5C:19:5B:72:22:41:A4:78:48:52:1E"]
+    }
+  }
+]

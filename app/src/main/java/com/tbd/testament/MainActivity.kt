@@ -1,39 +1,47 @@
 package com.tbd.testament
 
+import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.tbd.testament.auth.AuthScreen
+import com.tbd.testament.auth.data.AuthRepository
+import com.tbd.testament.auth.data.EmailLinkInbox
 import com.tbd.testament.ui.theme.TestamentTheme
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject lateinit var emailLinkInbox: EmailLinkInbox
+    @Inject lateinit var authRepository: AuthRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Only on a fresh start, so rotating doesn't handle the same link twice
+        if (savedInstanceState == null) handleLink(intent)
+
         setContent {
-            AuthScreen(
-                { Toast.makeText(this, "Success", Toast.LENGTH_SHORT).show()}
-            )
+            TestamentTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    TestamentNavHost()
+                }
+            }
         }
     }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
+    // The app was already open (launchMode singleTask) when a sign-in link was tapped
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleLink(intent)
+    }
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    TestamentTheme {
-        Greeting("Android")
+    private fun handleLink(intent: Intent?) {
+        val uri = intent?.data?.toString() ?: return
+        if (!authRepository.isSignedIn) emailLinkInbox.deliver(uri)
     }
 }
