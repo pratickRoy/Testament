@@ -7,7 +7,6 @@ import com.tbd.testament.BadRequestException
 import com.tbd.testament.TestamentException
 import com.tbd.testament.authentication.data.AuthenticationRepository
 import com.tbd.testament.authentication.data.EmailLinkSignInResult
-import com.tbd.testament.authentication.data.FirebaseAuthenticationSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,12 +19,12 @@ import javax.inject.Inject
 @HiltViewModel
 class AuthenticationViewModel @Inject constructor(
     private val authenticationRepository: AuthenticationRepository,
-    private val authenticationSession: FirebaseAuthenticationSession,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(
-        authenticationSession.account?.let { AuthenticationState(AuthenticationStep.Authenticated(it.email)) }
-            ?: AuthenticationState()
+        authenticationRepository.getCurrentSignedInUser()?.let { user ->
+            AuthenticationState(AuthenticationStep.Authenticated(user.email))
+        } ?: AuthenticationState()
     )
     val state: StateFlow<AuthenticationState> = mutableState.asStateFlow()
 

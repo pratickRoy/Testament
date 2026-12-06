@@ -21,6 +21,10 @@ class FirebaseAuthenticationRepository @Inject constructor(
         context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     }
 
+    override fun getCurrentSignedInUser(): SignedInUser? = exceptionTranslator.translate {
+        firebaseAuthentication.currentUser?.let { SignedInUser(it.email) }
+    }
+
     /** Waits for Firebase to accept the send request and saves the address for link redemption. */
     override suspend fun sendEmailLink(email: String) =
         exceptionTranslator.translate(exceptionTranslator::emailLinkSendFailure) {
