@@ -68,7 +68,7 @@ class AuthenticationViewModel @Inject constructor(
     fun signOut() {
         allowedStep<AuthenticationStep.Authenticated>() ?: return
         launchRequest {
-            authenticationSession.signOut()
+            authenticationRepository.signOut()
             mutableState.value = AuthenticationState()
         }
     }

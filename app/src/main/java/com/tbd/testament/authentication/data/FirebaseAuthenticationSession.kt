@@ -13,7 +13,5 @@ class FirebaseAuthenticationSession @Inject constructor(
             firebaseAuthentication.currentUser?.let { SignedInAccount(it.email) }
         }
 
-    fun signOut() = exceptionTranslator.translate { firebaseAuthentication.signOut() }
-
     data class SignedInAccount(val email: String?)
 }

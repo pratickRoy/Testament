@@ -48,6 +48,8 @@ class FirebaseAuthenticationRepository @Inject constructor(
             EmailLinkSignInResult.SignedIn(result.user?.email ?: requestedEmail)
         }
 
+    override fun signOut() = exceptionTranslator.translate { firebaseAuthentication.signOut() }
+
     private fun extractEmailSignInLink(uri: String): String? {
         if (firebaseAuthentication.isSignInWithEmailLink(uri)) return uri
 

@@ -1,6 +1,6 @@
 package com.tbd.testament.authentication.data
 
-/** Passwordless email sign-in operations. Failures are reported as TestamentException. */
+/** Passwordless email sign-in and sign-out. Failures are reported as TestamentException. */
 interface AuthenticationRepository {
 
     /** Requests a sign-in email and remembers the address for link redemption. */
@@ -8,6 +8,8 @@ interface AuthenticationRepository {
 
     /** Redeems an incoming link using the supplied email or the address saved on this device. */
     suspend fun signInWithEmailLink(link: String, email: String? = null): EmailLinkSignInResult
+
+    fun signOut()
 }
 
 sealed interface EmailLinkSignInResult {
