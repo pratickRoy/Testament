@@ -43,11 +43,6 @@ resolve_firebase_cli() {
     fi
 }
 
-ensure_logged_in_to_firebase() {
-    log_step "Checking Firebase login"
-    "${FIREBASE[@]}" login   # does nothing if already logged in
-}
-
 # Prints the fingerprint of the given type (SHA1 or SHA256) from the shared keystore
 read_keystore_fingerprint() {
     local type="$1"

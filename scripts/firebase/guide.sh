@@ -55,12 +55,12 @@ explain_and_run_register_app() {
 register-app.sh
   What:  Adds $PACKAGE_NAME to Firebase project $PROJECT_ID (if missing) and
          adds the SHA-1 and SHA-256 of $KEYSTORE_PATH to it.
-  Why:   Firebase only trusts requests from apps whose fingerprints it knows
-         (phone sign-in needs this).
+  Why:   Firebase uses the Android app's package and signing fingerprints
+         for email sign-in links.
   When:  First-time setup, or after changing the debug keystore.
          Safe to rerun: existing app and fingerprints are skipped.
   Args:  none
-  Needs: Firebase login (opens a browser the first time)
+  Needs: An authenticated Firebase CLI session (run firebase login first)
 EOF
     if confirm "Run it now?"; then
         run_script register-app.sh
@@ -142,7 +142,6 @@ explain_when_to_run_each_step() {
 
   New project or new machine setup ........ 1, then 2
   Email link opens the browser, not app ... 3 to see why, then 2
-  Phone sign-in fails (app not authorized)  1
   Added a release / Play signing key ...... 1 (or add it in the Console),
                                             then 2 with EXTRA_SHA256
   Changed package name or project ......... edit $SCRIPTS_DIR/common.sh, then 1 and 2

@@ -11,6 +11,7 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 abstract class AuthModule {
 
+    /** Supplies FirebaseAuthRepository wherever Hilt injects AuthRepository. */
     @Binds
-    abstract fun bindAuthRepository(impl: FirebaseAuthRepository): AuthRepository
+    abstract fun bindAuthRepository(repository: FirebaseAuthRepository): AuthRepository
 }

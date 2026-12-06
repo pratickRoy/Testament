@@ -1,6 +1,5 @@
 package com.tbd.testament.auth
 
-import android.app.Activity
 import android.util.Patterns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,7 +7,6 @@ import com.tbd.testament.BadRequestException
 import com.tbd.testament.TestamentException
 import com.tbd.testament.auth.data.AuthRepository
 import com.tbd.testament.auth.data.EmailLinkInbox
-import com.tbd.testament.auth.data.PhoneVerificationEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +24,7 @@ class AuthViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
-        AuthState(step = if (authRepository.isSignedIn) AuthStep.Authenticated else AuthStep.EnterId)
+        if (authRepository.isSignedIn) AuthState(step = AuthStep.Authenticated) else AuthState()
     )
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
@@ -35,7 +33,10 @@ class AuthViewModel @Inject constructor(
     private var requestJob: Job? = null
 
     init {
-        // Sign-in links opened while (or before) this screen is showing
+        observeEmailLinks()
+    }
+
+    private fun observeEmailLinks() {
         viewModelScope.launch {
             emailLinkInbox.link.filterNotNull().collect {
                 emailLinkInbox.take()?.let(::onEmailLinkOpened)
@@ -43,37 +44,19 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    fun submitId(input: String, activity: Activity) {
+    fun submitEmail(input: String) {
         val current = _state.value
-        if (current.step !is AuthStep.EnterId || current.isLoading) return
+        if (current.step !is AuthStep.EnterEmail || current.isLoading) return
 
-        val id = input.trim()
-        val phoneNumber = normalizePhoneNumber(id)
-
-        when {
-            isEmail(id) -> sendEmailLink(id)
-            phoneNumber != null -> sendPhoneOtp(phoneNumber, activity, resend = false)
-            else -> _state.update { it.exception(BadRequestException(AuthErrorCode.INVALID_ID)) }
+        val email = input.trim()
+        if (!isEmail(email)) {
+            _state.update { it.exception(BadRequestException(AuthErrorCode.INVALID_EMAIL)) }
+            return
         }
-    }
-
-    fun verifyOtp(code: String) {
-        val current = _state.value
-        val step = current.step as? AuthStep.EnterOtp ?: return
-        if (current.isLoading) return
-
         launchRequest {
-            authRepository.signInWithOtp(step.verificationId, code)
-            _state.update { it.moveTo(AuthStep.Authenticated) }
+            authRepository.sendEmailLink(email)
+            _state.update { it.moveTo(AuthStep.VerifyEmail(email)) }
         }
-    }
-
-    fun resendOtp(activity: Activity) {
-        val current = _state.value
-        val step = current.step as? AuthStep.EnterOtp ?: return
-        if (current.isLoading) return
-
-        sendPhoneOtp(step.phoneNumber, activity, resend = true)
     }
 
     fun confirmEmail(input: String) {
@@ -83,7 +66,7 @@ class AuthViewModel @Inject constructor(
 
         val email = input.trim()
         if (!isEmail(email)) {
-            _state.update { it.exception(BadRequestException(AuthErrorCode.INVALID_ID)) }
+            _state.update { it.exception(BadRequestException(AuthErrorCode.INVALID_EMAIL)) }
             return
         }
         signInWithEmailLink(email, step.link)
@@ -96,36 +79,24 @@ class AuthViewModel @Inject constructor(
         _state.value = AuthState()
     }
 
-    private fun sendPhoneOtp(phoneNumber: String, activity: Activity, resend: Boolean) = launchRequest {
-        // Keeps listening after the code is sent, in case Firebase reads the SMS by itself
-        authRepository.verifyPhoneNumber(phoneNumber, activity, resend).collect { event ->
-            when (event) {
-                is PhoneVerificationEvent.CodeSent ->
-                    _state.update { it.moveTo(AuthStep.EnterOtp(phoneNumber, event.verificationId)) }
-
-                PhoneVerificationEvent.Verified ->
-                    _state.update { it.moveTo(AuthStep.Authenticated) }
-            }
-        }
-    }
-
-    private fun sendEmailLink(email: String) = launchRequest {
-        authRepository.sendEmailLink(email)
-        _state.update { it.moveTo(AuthStep.VerifyEmail(email)) }
-    }
-
     private fun onEmailLinkOpened(uri: String) {
-        val link = authRepository.extractEmailSignInLink(uri) ?: return
         if (_state.value.step is AuthStep.Authenticated) return
 
-        val email = authRepository.pendingEmail
-        if (email == null) {
-            // Link opened on a device that didn't request it (or after a reinstall)
-            requestJob?.cancel()
-            _state.value = AuthState(step = AuthStep.ConfirmEmail(link))
+        val request = try {
+            authRepository.prepareEmailLinkSignIn(uri) ?: return
+        } catch (exception: TestamentException) {
+            _state.update { it.exception(exception, isLoading = it.isLoading) }
             return
         }
-        signInWithEmailLink(email, link)
+
+        val email = request.requestedEmail
+        if (email == null) {
+            requestJob?.cancel()
+            requestJob = null
+            _state.value = AuthState(step = AuthStep.ConfirmEmail(request.link))
+            return
+        }
+        signInWithEmailLink(email, request.link)
     }
 
     private fun signInWithEmailLink(email: String, link: String) = launchRequest {
@@ -149,14 +120,4 @@ class AuthViewModel @Inject constructor(
     }
 
     private fun isEmail(input: String) = Patterns.EMAIL_ADDRESS.matcher(input).matches()
-
-    /** Returns the number in E.164 format (+<country code><number>), or null if it isn't one. */
-    private fun normalizePhoneNumber(input: String): String? {
-        val compact = input.filterNot { it == ' ' || it == '-' || it == '(' || it == ')' }
-        return compact.takeIf { E164.matches(it) }
-    }
-
-    private companion object {
-        val E164 = Regex("^\\+[1-9]\\d{6,14}$")
-    }
 }

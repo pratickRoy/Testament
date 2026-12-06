@@ -1,8 +1,5 @@
 package com.tbd.testament.auth
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -30,7 +27,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -42,16 +38,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tbd.testament.R
 import com.tbd.testament.ui.theme.TestamentTheme
 
-private const val OTP_LENGTH = 6
-
-/** Connects the sign-in screen to its ViewModel. */
+/** Connects the sign-in destination to its ViewModel and reports successful sign-in to navigation. */
 @Composable
 fun AuthRoute(
     onAuthSuccess: () -> Unit,
     authViewModel: AuthViewModel = hiltViewModel()
 ) {
     val authState by authViewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
 
     // Always call the latest callback, even if the caller passes a new lambda
     val currentOnAuthSuccess by rememberUpdatedState(onAuthSuccess)
@@ -65,9 +58,7 @@ fun AuthRoute(
 
     AuthScreen(
         authState = authState,
-        onSubmitId = { id -> authViewModel.submitId(id, context.findActivity()) },
-        onVerifyOtp = authViewModel::verifyOtp,
-        onResendOtp = { authViewModel.resendOtp(context.findActivity()) },
+        onSubmitEmail = authViewModel::submitEmail,
         onConfirmEmail = authViewModel::confirmEmail,
         onStartOver = authViewModel::reset
     )
@@ -77,15 +68,12 @@ fun AuthRoute(
 @Composable
 fun AuthScreen(
     authState: AuthState,
-    onSubmitId: (String) -> Unit,
-    onVerifyOtp: (String) -> Unit,
-    onResendOtp: () -> Unit,
+    onSubmitEmail: (String) -> Unit,
     onConfirmEmail: (String) -> Unit,
     onStartOver: () -> Unit
 ) {
     // Survive rotation
-    var id by rememberSaveable { mutableStateOf("") }
-    var otp by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var confirmEmail by rememberSaveable { mutableStateOf("") }
 
     val errorMessage = authState.exception?.let { stringResource(it.errorCode.messageRes) }
@@ -98,29 +86,12 @@ fun AuthScreen(
     ) {
 
         when (val step = authState.step) {
-            AuthStep.EnterId -> EnterIdStep(
-                id = id,
-                onIdChange = { id = it },
+            AuthStep.EnterEmail -> EnterEmailStep(
+                email = email,
+                onEmailChange = { email = it },
                 enabled = enabled,
                 errorMessage = errorMessage,
-                onSubmit = { onSubmitId(id) }
-            )
-
-            is AuthStep.EnterOtp -> EnterOtpStep(
-                phoneNumber = step.phoneNumber,
-                otp = otp,
-                onOtpChange = { otp = it },
-                enabled = enabled,
-                errorMessage = errorMessage,
-                onVerify = { onVerifyOtp(otp) },
-                onResend = {
-                    otp = ""
-                    onResendOtp()
-                },
-                onChangeNumber = {
-                    otp = ""
-                    onStartOver()
-                }
+                onSubmit = { onSubmitEmail(email) }
             )
 
             is AuthStep.VerifyEmail -> VerifyEmailStep(
@@ -151,19 +122,17 @@ fun AuthScreen(
 }
 
 @Composable
-private fun ColumnScope.EnterIdStep(
-    id: String,
-    onIdChange: (String) -> Unit,
+private fun ColumnScope.EnterEmailStep(
+    email: String,
+    onEmailChange: (String) -> Unit,
     enabled: Boolean,
     errorMessage: String?,
     onSubmit: () -> Unit
 ) {
-    AuthTextField(
-        value = id,
-        onValueChange = onIdChange,
-        label = stringResource(R.string.auth_id_label),
-        placeholder = stringResource(R.string.auth_id_placeholder),
-        keyboardType = KeyboardType.Email,
+    EmailTextField(
+        value = email,
+        onValueChange = onEmailChange,
+        placeholder = stringResource(R.string.auth_email_placeholder),
         enabled = enabled,
         errorMessage = errorMessage,
         onDone = onSubmit
@@ -171,55 +140,10 @@ private fun ColumnScope.EnterIdStep(
 
     Button(
         onClick = onSubmit,
-        enabled = enabled && id.isNotBlank(),
+        enabled = enabled && email.isNotBlank(),
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(stringResource(R.string.auth_continue))
-    }
-}
-
-@Composable
-private fun ColumnScope.EnterOtpStep(
-    phoneNumber: String,
-    otp: String,
-    onOtpChange: (String) -> Unit,
-    enabled: Boolean,
-    errorMessage: String?,
-    onVerify: () -> Unit,
-    onResend: () -> Unit,
-    onChangeNumber: () -> Unit
-) {
-    Text(
-        text = stringResource(R.string.auth_otp_sent, phoneNumber),
-        textAlign = TextAlign.Center
-    )
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    AuthTextField(
-        value = otp,
-        onValueChange = { onOtpChange(it.filter(Char::isDigit).take(OTP_LENGTH)) },
-        label = stringResource(R.string.auth_otp_label),
-        keyboardType = KeyboardType.NumberPassword,
-        enabled = enabled,
-        errorMessage = errorMessage,
-        onDone = { if (otp.length == OTP_LENGTH) onVerify() }
-    )
-
-    Button(
-        onClick = onVerify,
-        enabled = enabled && otp.length == OTP_LENGTH,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(stringResource(R.string.auth_verify))
-    }
-
-    TextButton(onClick = onResend, enabled = enabled) {
-        Text(stringResource(R.string.auth_resend_code))
-    }
-
-    TextButton(onClick = onChangeNumber) {
-        Text(stringResource(R.string.auth_change_number))
     }
 }
 
@@ -278,11 +202,9 @@ private fun ColumnScope.ConfirmEmailStep(
 
     Spacer(modifier = Modifier.height(16.dp))
 
-    AuthTextField(
+    EmailTextField(
         value = email,
         onValueChange = onEmailChange,
-        label = stringResource(R.string.auth_email_label),
-        keyboardType = KeyboardType.Email,
         enabled = enabled,
         errorMessage = errorMessage,
         onDone = onSubmit
@@ -302,11 +224,9 @@ private fun ColumnScope.ConfirmEmailStep(
 }
 
 @Composable
-private fun AuthTextField(
+private fun EmailTextField(
     value: String,
     onValueChange: (String) -> Unit,
-    label: String,
-    keyboardType: KeyboardType,
     enabled: Boolean,
     errorMessage: String?,
     onDone: () -> Unit,
@@ -315,14 +235,14 @@ private fun AuthTextField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = { Text(stringResource(R.string.auth_email_label)) },
         placeholder = placeholder?.let { { Text(it) } },
         shape = RoundedCornerShape(12.dp),
         singleLine = true,
         enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
         keyboardOptions = KeyboardOptions(
-            keyboardType = keyboardType,
+            keyboardType = KeyboardType.Email,
             imeAction = ImeAction.Done
         ),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
@@ -335,29 +255,12 @@ private fun AuthTextField(
     )
 }
 
-/** Phone sign-in needs an Activity for its reCAPTCHA check. */
-private tailrec fun Context.findActivity(): Activity = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> error("Sign-in must be shown inside an Activity")
-}
-
 @Preview(showBackground = true)
 @Composable
-private fun EnterIdPreview() {
+private fun EnterEmailPreview() {
     TestamentTheme {
         Surface {
-            AuthScreen(AuthState(), {}, {}, {}, {}, {})
-        }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun EnterOtpPreview() {
-    TestamentTheme {
-        Surface {
-            AuthScreen(AuthState(step = AuthStep.EnterOtp("+91 99999 00000", "id")), {}, {}, {}, {}, {})
+            AuthScreen(AuthState(), {}, {}, {})
         }
     }
 }
@@ -367,7 +270,7 @@ private fun EnterOtpPreview() {
 private fun VerifyEmailPreview() {
     TestamentTheme {
         Surface {
-            AuthScreen(AuthState(step = AuthStep.VerifyEmail("name@email.com")), {}, {}, {}, {}, {})
+            AuthScreen(AuthState(step = AuthStep.VerifyEmail("name@email.com")), {}, {}, {})
         }
     }
 }

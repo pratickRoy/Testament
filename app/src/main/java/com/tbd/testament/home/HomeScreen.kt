@@ -26,19 +26,19 @@ class HomeViewModel @Inject constructor(
     private val authRepository: AuthRepository
 ) : ViewModel() {
 
-    val userLabel: String = authRepository.currentUserLabel.orEmpty()
+    val userEmail: String? = authRepository.currentUserEmail
 
     fun signOut() = authRepository.signOut()
 }
 
-/** Placeholder landing screen after sign-in. */
+/** Connects the home destination to session state and the sign-out action. */
 @Composable
 fun HomeRoute(
     onSignedOut: () -> Unit,
     homeViewModel: HomeViewModel = hiltViewModel()
 ) {
     HomeScreen(
-        userLabel = homeViewModel.userLabel,
+        userEmail = homeViewModel.userEmail,
         onSignOut = {
             homeViewModel.signOut()
             onSignedOut()
@@ -47,14 +47,18 @@ fun HomeRoute(
 }
 
 @Composable
-fun HomeScreen(userLabel: String, onSignOut: () -> Unit) {
+fun HomeScreen(userEmail: String?, onSignOut: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = stringResource(R.string.home_signed_in_as, userLabel),
+            text = if (userEmail == null) {
+                stringResource(R.string.home_signed_in)
+            } else {
+                stringResource(R.string.home_signed_in_as, userEmail)
+            },
             style = MaterialTheme.typography.titleMedium
         )
         Spacer(modifier = Modifier.height(16.dp))

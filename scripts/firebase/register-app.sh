@@ -2,8 +2,9 @@
 # Registers the Android app in the Firebase project and adds the debug keystore's
 # SHA-1 and SHA-256 fingerprints to it (Console → Project settings → Your apps).
 #
-# Firebase needs these fingerprints to trust the app, e.g. for phone sign-in.
+# Firebase uses the app's package and signing fingerprints for Android email links.
 # Safe to rerun: an existing app is reused and existing fingerprints are skipped.
+# Sign in to the Firebase CLI before running this script.
 #
 # Usage: scripts/firebase/register-app.sh
 set -euo pipefail
@@ -15,7 +16,6 @@ main() {
     ensure_keystore_exists
     read_debug_fingerprints
     resolve_firebase_cli
-    ensure_logged_in_to_firebase
     find_or_create_android_app
     add_missing_fingerprints_to_app
     print_next_steps

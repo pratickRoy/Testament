@@ -4,7 +4,7 @@ import com.tbd.testament.TestamentException
 import com.tbd.testament.TestamentState
 
 data class AuthState(
-    override val step: AuthStep = AuthStep.EnterId,
+    override val step: AuthStep = AuthStep.EnterEmail,
     override val isLoading: Boolean = false,
     override val exception: TestamentException? = null
 ) : TestamentState<AuthStep, AuthState> {

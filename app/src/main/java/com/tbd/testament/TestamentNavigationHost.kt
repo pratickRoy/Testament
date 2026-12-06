@@ -9,20 +9,20 @@ import com.tbd.testament.auth.AuthRoute
 import com.tbd.testament.home.HomeRoute
 
 private object Routes {
-    const val AUTH = "auth"
+    const val AUTHENTICATION = "auth"
     const val HOME = "home"
 }
 
 @Composable
-fun TestamentNavHost(navController: NavHostController = rememberNavController()) {
-    NavHost(navController = navController, startDestination = Routes.AUTH) {
+fun TestamentNavigationHost(navigationController: NavHostController = rememberNavController()) {
+    NavHost(navController = navigationController, startDestination = Routes.AUTHENTICATION) {
 
         // Already signed-in users pass straight through: AuthViewModel starts at Authenticated
-        composable(Routes.AUTH) {
+        composable(Routes.AUTHENTICATION) {
             AuthRoute(
                 onAuthSuccess = {
-                    navController.navigate(Routes.HOME) {
-                        popUpTo(Routes.AUTH) { inclusive = true }
+                    navigationController.navigate(Routes.HOME) {
+                        popUpTo(Routes.AUTHENTICATION) { inclusive = true }
                     }
                 }
             )
@@ -31,7 +31,7 @@ fun TestamentNavHost(navController: NavHostController = rememberNavController())
         composable(Routes.HOME) {
             HomeRoute(
                 onSignedOut = {
-                    navController.navigate(Routes.AUTH) {
+                    navigationController.navigate(Routes.AUTHENTICATION) {
                         popUpTo(Routes.HOME) { inclusive = true }
                     }
                 }

@@ -4,6 +4,7 @@
 #
 # Safe to rerun: it rebuilds the hosting files from the keystore and deploys again.
 # Run it whenever a signing key, the package name or the project changes.
+# Sign in to the Firebase CLI before deploying.
 #
 # Usage:
 #   scripts/firebase/deploy-hosting.sh               # generate, deploy, verify
@@ -30,7 +31,6 @@ main() {
     fi
 
     resolve_firebase_cli
-    ensure_logged_in_to_firebase
     deploy_hosting
     wait_until_assetlinks_is_live
     reverify_app_links_on_connected_device

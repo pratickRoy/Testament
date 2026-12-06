@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             TestamentTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    TestamentNavHost()
+                    TestamentNavigationHost()
                 }
             }
         }
