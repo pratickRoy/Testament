@@ -1,4 +1,4 @@
-package com.tbd.testament.auth
+package com.tbd.testament.authentication
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,41 +33,40 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tbd.testament.R
 import com.tbd.testament.ui.theme.TestamentTheme
 
 /** Connects the sign-in destination to its ViewModel and reports successful sign-in to navigation. */
 @Composable
-fun AuthRoute(
-    onAuthSuccess: () -> Unit,
-    authViewModel: AuthViewModel = hiltViewModel()
+fun AuthenticationRoute(
+    authenticationViewModel: AuthenticationViewModel,
+    onAuthenticated: () -> Unit,
 ) {
-    val authState by authViewModel.state.collectAsStateWithLifecycle()
+    val authenticationState by authenticationViewModel.state.collectAsStateWithLifecycle()
 
     // Always call the latest callback, even if the caller passes a new lambda
-    val currentOnAuthSuccess by rememberUpdatedState(onAuthSuccess)
+    val currentOnAuthenticated by rememberUpdatedState(onAuthenticated)
 
     // Runs only when the step changes, not on every loading or error update
-    LaunchedEffect(authState.step) {
-        if (authState.step is AuthStep.Authenticated) {
-            currentOnAuthSuccess()
+    LaunchedEffect(authenticationState.step) {
+        if (authenticationState.step is AuthenticationStep.Authenticated) {
+            currentOnAuthenticated()
         }
     }
 
-    AuthScreen(
-        authState = authState,
-        onSubmitEmail = authViewModel::submitEmail,
-        onConfirmEmail = authViewModel::confirmEmail,
-        onStartOver = authViewModel::reset
+    AuthenticationScreen(
+        authenticationState = authenticationState,
+        onSubmitEmail = authenticationViewModel::submitEmail,
+        onConfirmEmail = authenticationViewModel::confirmEmail,
+        onStartOver = authenticationViewModel::startOver
     )
 }
 
 /** The sign-in UI. Takes plain state and callbacks, so it works in previews and tests. */
 @Composable
-fun AuthScreen(
-    authState: AuthState,
+fun AuthenticationScreen(
+    authenticationState: AuthenticationState,
     onSubmitEmail: (String) -> Unit,
     onConfirmEmail: (String) -> Unit,
     onStartOver: () -> Unit
@@ -76,8 +75,8 @@ fun AuthScreen(
     var email by rememberSaveable { mutableStateOf("") }
     var confirmEmail by rememberSaveable { mutableStateOf("") }
 
-    val errorMessage = authState.exception?.let { stringResource(it.errorCode.messageRes) }
-    val enabled = !authState.isLoading
+    val errorMessage = authenticationState.exception?.let { stringResource(it.errorCode.messageResource) }
+    val enabled = !authenticationState.isLoading
 
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -85,8 +84,8 @@ fun AuthScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
-        when (val step = authState.step) {
-            AuthStep.EnterEmail -> EnterEmailStep(
+        when (val step = authenticationState.step) {
+            AuthenticationStep.EnterEmail -> EnterEmailStep(
                 email = email,
                 onEmailChange = { email = it },
                 enabled = enabled,
@@ -94,14 +93,14 @@ fun AuthScreen(
                 onSubmit = { onSubmitEmail(email) }
             )
 
-            is AuthStep.VerifyEmail -> VerifyEmailStep(
+            is AuthenticationStep.VerifyEmail -> VerifyEmailStep(
                 email = step.email,
                 errorMessage = errorMessage,
                 enabled = enabled,
                 onChangeEmail = onStartOver
             )
 
-            is AuthStep.ConfirmEmail -> ConfirmEmailStep(
+            is AuthenticationStep.ConfirmEmail -> ConfirmEmailStep(
                 email = confirmEmail,
                 onEmailChange = { confirmEmail = it },
                 enabled = enabled,
@@ -110,11 +109,11 @@ fun AuthScreen(
                 onStartOver = onStartOver
             )
 
-            // AuthRoute moves on to the next screen
-            AuthStep.Authenticated -> Unit
+            // AuthenticationRoute moves on to the next screen
+            is AuthenticationStep.Authenticated -> Unit
         }
 
-        if (authState.isLoading) {
+        if (authenticationState.isLoading) {
             Spacer(modifier = Modifier.height(16.dp))
             CircularProgressIndicator()
         }
@@ -132,7 +131,7 @@ private fun ColumnScope.EnterEmailStep(
     EmailTextField(
         value = email,
         onValueChange = onEmailChange,
-        placeholder = stringResource(R.string.auth_email_placeholder),
+        placeholder = stringResource(R.string.authentication_email_placeholder),
         enabled = enabled,
         errorMessage = errorMessage,
         onDone = onSubmit
@@ -143,7 +142,7 @@ private fun ColumnScope.EnterEmailStep(
         enabled = enabled && email.isNotBlank(),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(stringResource(R.string.auth_continue))
+        Text(stringResource(R.string.authentication_continue))
     }
 }
 
@@ -155,14 +154,14 @@ private fun ColumnScope.VerifyEmailStep(
     onChangeEmail: () -> Unit
 ) {
     Text(
-        text = stringResource(R.string.auth_email_sent_title),
+        text = stringResource(R.string.authentication_email_sent_title),
         style = MaterialTheme.typography.headlineSmall
     )
 
     Spacer(modifier = Modifier.height(8.dp))
 
     Text(
-        text = stringResource(R.string.auth_email_sent_body, email),
+        text = stringResource(R.string.authentication_email_sent_body, email),
         textAlign = TextAlign.Center
     )
 
@@ -175,7 +174,7 @@ private fun ColumnScope.VerifyEmailStep(
     Spacer(modifier = Modifier.height(16.dp))
 
     TextButton(onClick = onChangeEmail, enabled = enabled) {
-        Text(stringResource(R.string.auth_change_email))
+        Text(stringResource(R.string.authentication_change_email))
     }
 }
 
@@ -189,14 +188,14 @@ private fun ColumnScope.ConfirmEmailStep(
     onStartOver: () -> Unit
 ) {
     Text(
-        text = stringResource(R.string.auth_confirm_email_title),
+        text = stringResource(R.string.authentication_confirm_email_title),
         style = MaterialTheme.typography.headlineSmall
     )
 
     Spacer(modifier = Modifier.height(8.dp))
 
     Text(
-        text = stringResource(R.string.auth_confirm_email_body),
+        text = stringResource(R.string.authentication_confirm_email_body),
         textAlign = TextAlign.Center
     )
 
@@ -215,11 +214,11 @@ private fun ColumnScope.ConfirmEmailStep(
         enabled = enabled && email.isNotBlank(),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(stringResource(R.string.auth_continue))
+        Text(stringResource(R.string.authentication_continue))
     }
 
     TextButton(onClick = onStartOver, enabled = enabled) {
-        Text(stringResource(R.string.auth_change_email))
+        Text(stringResource(R.string.authentication_change_email))
     }
 }
 
@@ -235,7 +234,7 @@ private fun EmailTextField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(stringResource(R.string.auth_email_label)) },
+        label = { Text(stringResource(R.string.authentication_email_label)) },
         placeholder = placeholder?.let { { Text(it) } },
         shape = RoundedCornerShape(12.dp),
         singleLine = true,
@@ -260,7 +259,7 @@ private fun EmailTextField(
 private fun EnterEmailPreview() {
     TestamentTheme {
         Surface {
-            AuthScreen(AuthState(), {}, {}, {})
+            AuthenticationScreen(AuthenticationState(), {}, {}, {})
         }
     }
 }
@@ -270,7 +269,7 @@ private fun EnterEmailPreview() {
 private fun VerifyEmailPreview() {
     TestamentTheme {
         Surface {
-            AuthScreen(AuthState(step = AuthStep.VerifyEmail("name@email.com")), {}, {}, {})
+            AuthenticationScreen(AuthenticationState(step = AuthenticationStep.VerifyEmail("name@email.com")), {}, {}, {})
         }
     }
 }

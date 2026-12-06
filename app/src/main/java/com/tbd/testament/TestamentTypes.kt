@@ -4,12 +4,12 @@ import androidx.annotation.StringRes
 
 interface ErrorCode {
     val code: String
-    @get:StringRes val messageRes: Int
+    @get:StringRes val messageResource: Int
 }
 
 enum class BaseErrorCode(
     override val code: String,
-    @get:StringRes override val messageRes: Int,
+    @get:StringRes override val messageResource: Int,
 ) : ErrorCode {
     BAD_REQUEST("BASE_BAD_REQUEST", R.string.error_base_bad_request),
     RETRYABLE("BASE_RETRYABLE", R.string.error_base_retryable),
@@ -27,20 +27,20 @@ class RetryableException(errorCode: ErrorCode = BaseErrorCode.RETRYABLE, cause: 
 
 interface TestamentStep
 
-interface TestamentState<S : TestamentStep, T : TestamentState<S, T>> {
-    val step: S
+interface TestamentState<Step : TestamentStep, State : TestamentState<Step, State>> {
+    val step: Step
     val isLoading: Boolean
     val exception: TestamentException?
 
-    fun copyState(step: S, isLoading: Boolean, exception: TestamentException?) : T
+    fun copyState(step: Step, isLoading: Boolean, exception: TestamentException?): State
 
     /** A request started: show loading and clear any previous error. */
-    fun loading() : T
+    fun loading(): State
         = copyState(step, isLoading = true, exception = null)
 
-    fun exception(exception: TestamentException, isLoading: Boolean = false) : T
+    fun exception(exception: TestamentException, isLoading: Boolean = false): State
         = copyState(step, isLoading = isLoading, exception = exception)
 
-    fun moveTo(nextStep: S, isLoading: Boolean = false, exception: TestamentException? = null) : T
+    fun moveTo(nextStep: Step, isLoading: Boolean = false, exception: TestamentException? = null): State
         = copyState(nextStep, isLoading = isLoading, exception = exception)
 }

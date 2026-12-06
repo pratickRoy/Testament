@@ -1,4 +1,4 @@
-package com.tbd.testament.di
+package com.tbd.testament.dependencyinjection
 
 import com.google.firebase.auth.FirebaseAuth
 import dagger.Module
@@ -13,5 +13,5 @@ object FirebaseModule {
 
     @Provides
     @Singleton
-    fun provideFirebaseAuth(): FirebaseAuth = FirebaseAuth.getInstance()
+    fun provideFirebaseAuthentication(): FirebaseAuth = FirebaseAuth.getInstance()
 }
