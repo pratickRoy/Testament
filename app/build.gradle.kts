@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val productionVersionCode = providers.environmentVariable("TESTAMENT_PRODUCTION_VERSION_CODE")
+
 android {
     namespace = "com.tbd.testament"
     compileSdk {
@@ -18,7 +20,7 @@ android {
         applicationId = "com.tbd.testament"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
+        versionCode = productionVersionCode.orNull?.toInt() ?: 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

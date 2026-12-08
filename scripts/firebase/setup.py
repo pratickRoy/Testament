@@ -54,7 +54,7 @@ def verify_hosted_association(address, expected):
     raise SystemExit(f"Firebase Hosting did not serve the expected Android association at {address}")
 
 
-def main():
+def main(signing_fingerprints=None, *, register_only=False):
     hosting_directory = REPOSITORY_ROOT / "firebase"
     project_identifier = json.loads((hosting_directory / ".firebaserc").read_text())["projects"]["default"]
     client_configuration_path = REPOSITORY_ROOT / "app/google-services.json"
@@ -62,15 +62,19 @@ def main():
     if client_configuration["project_info"]["project_id"] != project_identifier:
         raise SystemExit("The Android client and Hosting configuration reference different Firebase projects.")
 
-    fingerprints = debug_fingerprints()
     association_path = hosting_directory / "public/.well-known/assetlinks.json"
     association = json.loads(association_path.read_text())
-    expected_fingerprint = normalized_fingerprint(fingerprints[1])
-    if not any("delegate_permission/common.handle_all_urls" in item["relation"]
-               and item["target"].get("package_name") == PACKAGE_NAME
-               and expected_fingerprint in map(normalized_fingerprint, item["target"]["sha256_cert_fingerprints"])
-               for item in association):
-        raise SystemExit("The Hosting association is missing the shared debug signing certificate.")
+    associated_fingerprints = {normalized_fingerprint(fingerprint) for item in association
+                               if "delegate_permission/common.handle_all_urls" in item["relation"]
+                               and item["target"].get("package_name") == PACKAGE_NAME
+                               for fingerprint in item["target"]["sha256_cert_fingerprints"]}
+    if not associated_fingerprints:
+        raise SystemExit("Hosting needs a signing certificate for the Testament package.")
+    fingerprints = signing_fingerprints or debug_fingerprints()
+    if not register_only and normalized_fingerprint(fingerprints[1]) not in associated_fingerprints:
+        if signing_fingerprints is not None:
+            raise SystemExit("The production signing certificate does not match the Hosting association.")
+        fingerprints = []
 
     firebase_executable = shutil.which("firebase")
     firebase_command = [firebase_executable] if firebase_executable else ["npx", "--yes", "firebase-tools"]
@@ -92,7 +96,10 @@ def main():
     for fingerprint in fingerprints:
         if normalized_fingerprint(fingerprint) not in registered_fingerprints:
             firebase_result("apps:android:sha:create", application_identifier, fingerprint)
+            registered_fingerprints.add(normalized_fingerprint(fingerprint))
             print(f"Registered signing fingerprint {fingerprint}")
+    if not register_only and not associated_fingerprints <= registered_fingerprints:
+        raise SystemExit("Register each SHA-256 listed in assetlinks.json before deploying Hosting.")
 
     if registered_client_identifier(client_configuration) != application_identifier:
         configuration = firebase_result("apps:sdkconfig", "ANDROID", application_identifier)["fileContents"]
@@ -106,6 +113,8 @@ def main():
             temporary_configuration.replace(client_configuration_path)
         print(f"Updated {client_configuration_path.relative_to(REPOSITORY_ROOT)}")
 
+    if register_only:
+        return
     subprocess.run([*firebase_command, "deploy", "--only", "hosting", *project_arguments],
                    cwd=hosting_directory, check=True)
     verify_hosted_association(f"https://{project_identifier}.firebaseapp.com/.well-known/assetlinks.json", association)
