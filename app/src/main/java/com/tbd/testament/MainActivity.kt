@@ -1,39 +1,45 @@
 package com.tbd.testament
 
+import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.tbd.testament.auth.AuthScreen
+import com.tbd.testament.authentication.AuthenticationViewModel
 import com.tbd.testament.ui.theme.TestamentTheme
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    private val authenticationViewModel: AuthenticationViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // The activity-scoped view model already received the link before a configuration change.
+        if (savedInstanceState == null) handleEmailLink(intent)
+
         setContent {
-            AuthScreen(
-                { Toast.makeText(this, "Success", Toast.LENGTH_SHORT).show()}
-            )
+            TestamentTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    TestamentNavigationHost(authenticationViewModel)
+                }
+            }
         }
     }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleEmailLink(intent)
+    }
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    TestamentTheme {
-        Greeting("Android")
+    private fun handleEmailLink(intent: Intent) {
+        if (intent.action == Intent.ACTION_VIEW) {
+            intent.dataString?.let(authenticationViewModel::openEmailLink)
+        }
     }
 }

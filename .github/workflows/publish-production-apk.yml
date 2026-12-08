@@ -1,0 +1,63 @@
+name: Publish Testament production APK
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: testament-production-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  check-merge:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    outputs:
+      merged: ${{ steps.check.outputs.merged }}
+    steps:
+      - name: Confirm this commit came from a merged pull request
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in 1 2 3; do
+            pull_request=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+              --jq '.[] | select(.merged_at != null and .base.ref == "main") | .number')
+            if [ -n "$pull_request" ]; then
+              echo 'merged=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'merged=false' >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: check-merge
+    if: needs.check-merge.outputs.merged == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-36.1' 'build-tools;36.0.0'
+      - name: Build and verify the release variant
+        run: |
+          export TESTAMENT_PRODUCTION_VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))
+          echo "TESTAMENT_PRODUCTION_VERSION_CODE=$TESTAMENT_PRODUCTION_VERSION_CODE" >> "$GITHUB_ENV"
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+      - name: Sign and upload the production APK
+        env:
+          TESTAMENT_PRODUCTION_RELEASE: ${{ secrets.TESTAMENT_PRODUCTION_RELEASE }}
+        run: |
+          python3 scripts/release/publish.py app/build/outputs/apk/release/app-release-unsigned.apk \
+            --commit "$GITHUB_SHA" --version-code "$TESTAMENT_PRODUCTION_VERSION_CODE"
