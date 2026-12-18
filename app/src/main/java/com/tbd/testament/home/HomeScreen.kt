@@ -1,45 +1,50 @@
 package com.tbd.testament.home
 
-import android.content.Context
-import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tbd.testament.R
 import com.tbd.testament.authentication.AuthenticationStep
 import com.tbd.testament.authentication.AuthenticationViewModel
+import com.tbd.testament.documents.DocumentStep
+import com.tbd.testament.documents.DocumentText
+import com.tbd.testament.documents.DocumentViewModel
 
-private const val PDF_MIME_TYPE = "application/pdf"
+private val DOCUMENT_MIME_TYPES = arrayOf("application/pdf", "image/*")
 
-/** Connects the home destination to session state, the sign-out action, and PDF selection. */
+/** Connects the home destination to session state, the sign-out action, and document reading. */
 @Composable
 fun HomeRoute(
     authenticationViewModel: AuthenticationViewModel,
     onSignedOut: () -> Unit,
+    documentViewModel: DocumentViewModel = hiltViewModel(),
 ) {
     val authenticationState by authenticationViewModel.state.collectAsStateWithLifecycle()
     val signedIn = authenticationState.step as? AuthenticationStep.Authenticated
@@ -48,24 +53,21 @@ fun HomeRoute(
         if (signedIn == null) currentOnSignedOut()
     }
 
-    // Kept for the upcoming ML Kit extraction step, which will read the document from this URI
-    var selectedPdfUri by rememberSaveable { mutableStateOf<Uri?>(null) }
-    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pickedUri ->
-        if (pickedUri != null) selectedPdfUri = pickedUri
-    }
-    val context = LocalContext.current
-    val selectedPdfName = remember(selectedPdfUri) {
-        selectedPdfUri?.let { displayName(context, it) }
+    val documentState by documentViewModel.state.collectAsStateWithLifecycle()
+    val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pickedUri ->
+        if (pickedUri != null) documentViewModel.readDocument(pickedUri)
     }
 
     if (signedIn == null) return
 
     HomeScreen(
         userEmail = signedIn.email,
-        selectedPdfName = selectedPdfName,
+        documentStep = documentState.step,
+        isReadingDocument = documentState.isLoading,
+        documentErrorMessage = documentState.exception?.let { stringResource(it.errorCode.messageResource) },
         isSigningOut = authenticationState.isLoading,
-        errorMessage = authenticationState.exception?.let { stringResource(it.errorCode.messageResource) },
-        onUploadPdf = { pdfPicker.launch(arrayOf(PDF_MIME_TYPE)) },
+        signOutErrorMessage = authenticationState.exception?.let { stringResource(it.errorCode.messageResource) },
+        onUploadDocument = { documentPicker.launch(DOCUMENT_MIME_TYPES) },
         onSignOut = authenticationViewModel::signOut,
     )
 }
@@ -73,10 +75,12 @@ fun HomeRoute(
 @Composable
 fun HomeScreen(
     userEmail: String?,
-    selectedPdfName: String?,
+    documentStep: DocumentStep,
+    isReadingDocument: Boolean,
+    documentErrorMessage: String?,
     isSigningOut: Boolean,
-    errorMessage: String?,
-    onUploadPdf: () -> Unit,
+    signOutErrorMessage: String?,
+    onUploadDocument: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     Column(
@@ -93,29 +97,42 @@ fun HomeScreen(
             style = MaterialTheme.typography.titleMedium
         )
         Spacer(modifier = Modifier.height(24.dp))
-        Button(onClick = onUploadPdf) {
-            Text(stringResource(R.string.home_upload_pdf))
+        Button(onClick = onUploadDocument, enabled = !isReadingDocument) {
+            Text(stringResource(R.string.home_upload_document))
         }
-        if (selectedPdfName != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(stringResource(R.string.home_selected_pdf, selectedPdfName))
+        Spacer(modifier = Modifier.height(16.dp))
+        when {
+            isReadingDocument -> {
+                CircularProgressIndicator()
+                Text(stringResource(R.string.home_reading_document))
+            }
+            documentErrorMessage != null ->
+                Text(documentErrorMessage, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+            documentStep is DocumentStep.Read -> DocumentTextPreview(documentStep.documentText)
         }
         Spacer(modifier = Modifier.height(24.dp))
         OutlinedButton(onClick = onSignOut, enabled = !isSigningOut) {
             Text(stringResource(R.string.home_sign_out))
         }
-        if (errorMessage != null) {
-            Text(errorMessage, color = MaterialTheme.colorScheme.error)
+        if (signOutErrorMessage != null) {
+            Text(signOutErrorMessage, color = MaterialTheme.colorScheme.error)
         }
     }
 }
 
-/** Falls back to the URI's last path segment when the provider doesn't report a display name. */
-private fun displayName(context: Context, documentUri: Uri): String {
-    val queriedName = runCatching {
-        context.contentResolver.query(documentUri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
+/** Shows the raw text read from a document, so we can see what recognition rules will have to work with. */
+@Composable
+private fun DocumentTextPreview(documentText: DocumentText) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(documentText.documentName, style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = documentText.text,
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())
+            )
         }
-    }.getOrNull()
-    return queriedName ?: documentUri.lastPathSegment ?: documentUri.toString()
+    }
 }
