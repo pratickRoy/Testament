@@ -25,12 +25,7 @@ private val currentBalancePatterns =
 
 private val ifscCodePattern = Regex("""\b([A-Z]{4})0[A-Z0-9]{6}\b""")
 
-private class IndianBank(val name: String, val ifscPrefix: String, aliases: List<String> = emptyList()) {
-    val namePatterns = (listOf(name) + aliases).map { alias ->
-        val words = alias.split(' ').joinToString("""\s+""") { Regex.escape(it) }
-        Regex("""(?<![A-Za-z])$words(?![A-Za-z])""", RegexOption.IGNORE_CASE)
-    }
-}
+private class IndianBank(val name: String, val ifscPrefix: String, val aliases: List<String> = emptyList())
 
 private val indianBanks = listOf(
     IndianBank("State Bank of India", "SBIN", listOf("SBI")),
@@ -67,48 +62,44 @@ private val indianBanks = listOf(
     IndianBank("DBS Bank", "DBSS"),
 )
 
-/** Recognizes an Indian savings account statement or passbook page. Every field must be found. */
-object SavingsAccountRecognizer : DocumentRecognizer {
+/** An Indian savings account statement or passbook page. */
+object SavingsAccountType : DocumentType<SavingsAccount> {
 
-    // Text rules only for now; layout rules can use document.pages
-    override fun recognize(document: Document): SavingsAccount? {
-        val text = document.text
-        if (!savingsAccountPattern.containsMatchIn(text)) return null
-        return SavingsAccount(
-            bankName = findBankName(text) ?: return null,
-            accountNumber = findAccountNumber(text) ?: return null,
-            currentBalance = findCurrentBalance(text) ?: return null,
+    // Statements lead with the bank's name; the IFSC code's bank is the fallback
+    val bankName = DocumentField(
+        "bankName",
+        listOf(
+            KnownNameRule(indianBanks.associate { bank -> bank.name to listOf(bank.name) + bank.aliases }),
+            TextPatternRule(ifscCodePattern) { match -> indianBanks.find { it.ifscPrefix == match.groupValues[1] }?.name },
         )
+    )
+
+    // Indian account numbers are 9 to 18 digits; statements often mask all but the last few
+    val accountNumber = DocumentField(
+        "accountNumber",
+        listOf(
+            TextPatternRule(accountNumberPattern) { match ->
+                match.groupValues[1].replace("-", "")
+                    .takeIf { candidate -> candidate.length in 9..18 && candidate.count(Char::isDigit) >= 4 }
+            },
+        )
+    )
+
+    val currentBalance = DocumentField("currentBalance", currentBalancePatterns.map { TextPatternRule(it, ::readBalance) })
+
+    override val identifyingRules = listOf(TextPatternRule(savingsAccountPattern) { it.value })
+
+    override val fields = listOf(bankName, accountNumber, currentBalance)
+
+    override fun create(foundValues: FoundValues) = SavingsAccount(
+        bankName = foundValues[bankName],
+        accountNumber = foundValues[accountNumber],
+        currentBalance = foundValues[currentBalance],
+    )
+
+    private fun readBalance(match: MatchResult): BigDecimal {
+        val (minusSign, digits, creditOrDebit) = match.destructured
+        val amount = digits.replace(",", "").toBigDecimal()
+        return if (minusSign.isNotEmpty() || creditOrDebit.equals("Dr", ignoreCase = true)) amount.negate() else amount
     }
-
-    /** The bank named earliest in the text (statements lead with it), falling back to the IFSC code's bank. */
-    private fun findBankName(document: String): String? {
-        val nameMatches = indianBanks.flatMap { bank ->
-            bank.namePatterns.flatMap { pattern -> pattern.findAll(document).map { bank to it.range } }
-        }
-        // "Bank of India" inside "State Bank of India" is not a separate mention
-        val standaloneMatches = nameMatches.filterNot { (_, range) ->
-            nameMatches.any { (_, other) -> other != range && other.first <= range.first && range.last <= other.last }
-        }
-        standaloneMatches.minByOrNull { (_, range) -> range.first }?.let { (bank, _) -> return bank.name }
-
-        return ifscCodePattern.findAll(document)
-            .firstNotNullOfOrNull { match -> indianBanks.find { it.ifscPrefix == match.groupValues[1] } }
-            ?.name
-    }
-
-    /** Indian account numbers are 9 to 18 digits; statements often mask all but the last few. */
-    private fun findAccountNumber(document: String): String? =
-        accountNumberPattern.findAll(document)
-            .map { it.groupValues[1].replace("-", "") }
-            .firstOrNull { candidate -> candidate.length in 9..18 && candidate.count(Char::isDigit) >= 4 }
-
-    private fun findCurrentBalance(document: String): BigDecimal? =
-        currentBalancePatterns.firstNotNullOfOrNull { pattern ->
-            pattern.find(document)?.let { match ->
-                val (minusSign, digits, creditOrDebit) = match.destructured
-                val amount = digits.replace(",", "").toBigDecimal()
-                if (minusSign.isNotEmpty() || creditOrDebit.equals("Dr", ignoreCase = true)) amount.negate() else amount
-            }
-        }
 }

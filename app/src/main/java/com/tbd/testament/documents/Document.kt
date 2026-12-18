@@ -5,8 +5,8 @@ import kotlin.math.abs
 /** A PDF or image read into lines of text, keeping where each line sits so rules can use layout, not just wording. */
 data class Document(val name: String, val pages: List<DocumentPage>) {
 
-    /** Every page's text in reading order, pages separated by a blank line. */
-    val text: String get() = pages.joinToString("\n\n") { it.text }
+    /** Every page's text in reading order, pages separated by a blank line. Built once, since every text rule reads it. */
+    val text: String by lazy { pages.joinToString("\n\n") { it.text } }
 }
 
 /** One page or image, with line positions in its own pixel coordinates. */

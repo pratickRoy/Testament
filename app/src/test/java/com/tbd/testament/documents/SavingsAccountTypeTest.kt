@@ -4,14 +4,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class SavingsAccountRecognizerTest {
+class SavingsAccountTypeTest {
 
     /** Lays each line of the statement out on its own row of a single page, as OCR would. */
     private fun recognize(statementText: String): SavingsAccount? {
         val lines = statementText.lines().mapIndexed { index, line ->
             DocumentLine(line, DocumentBounds(left = 0, top = index * 30, right = 800, bottom = index * 30 + 20))
         }
-        return SavingsAccountRecognizer.recognize(Document("statement.pdf", listOf(DocumentPage(800, 1200, lines))))
+        val document = Document("statement.pdf", listOf(DocumentPage(800, 1200, lines)))
+        return RuleBasedRecognizer(SavingsAccountType).recognize(document) as SavingsAccount?
     }
 
     @Test

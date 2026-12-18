@@ -16,6 +16,7 @@ import javax.inject.Inject
 @HiltViewModel
 class DocumentViewModel @Inject constructor(
     private val documentReader: DocumentReader,
+    private val documentRecognition: DocumentRecognition,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(DocumentState())
@@ -30,7 +31,7 @@ class DocumentViewModel @Inject constructor(
         readJob = viewModelScope.launch {
             try {
                 val document = documentReader.read(documentUri)
-                val step = DocumentRecognition.recognize(document)
+                val step = documentRecognition.recognize(document)
                     ?.let { DocumentStep.DocumentRecognized(document.name, it) }
                     ?: DocumentStep.DocumentUnrecognized(document.name)
                 mutableState.update { it.moveTo(step) }
