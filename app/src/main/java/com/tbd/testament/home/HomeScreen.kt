@@ -108,7 +108,7 @@ fun HomeScreen(
             }
             documentErrorMessage != null ->
                 Text(documentErrorMessage, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-            documentStep is DocumentStep.Read -> DocumentTextPreview(documentStep.documentText)
+            documentStep is DocumentStep.DocumentRead -> DocumentTextPreview(documentStep.documentText)
         }
         Spacer(modifier = Modifier.height(24.dp))
         OutlinedButton(onClick = onSignOut, enabled = !isSigningOut) {
