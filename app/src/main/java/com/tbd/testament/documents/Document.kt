@@ -2,8 +2,8 @@ package com.tbd.testament.documents
 
 import kotlin.math.abs
 
-/** Text read from a document, keeping where each line sits so rules can use layout, not just wording. */
-data class DocumentText(val documentName: String, val pages: List<DocumentPage>) {
+/** A PDF or image read into lines of text, keeping where each line sits so rules can use layout, not just wording. */
+data class Document(val name: String, val pages: List<DocumentPage>) {
 
     /** Every page's text in reading order, pages separated by a blank line. */
     val text: String get() = pages.joinToString("\n\n") { it.text }

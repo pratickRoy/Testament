@@ -15,7 +15,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class DocumentViewModel @Inject constructor(
-    private val documentTextReader: DocumentTextReader,
+    private val documentReader: DocumentReader,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(DocumentState())
@@ -29,8 +29,8 @@ class DocumentViewModel @Inject constructor(
         mutableState.update { it.loading() }
         readJob = viewModelScope.launch {
             try {
-                val documentText = documentTextReader.read(documentUri)
-                mutableState.update { it.moveTo(DocumentStep.DocumentRead(documentText)) }
+                val document = documentReader.read(documentUri)
+                mutableState.update { it.moveTo(DocumentStep.DocumentRead(document)) }
             } catch (exception: TestamentException) {
                 mutableState.update { it.exception(exception) }
             }

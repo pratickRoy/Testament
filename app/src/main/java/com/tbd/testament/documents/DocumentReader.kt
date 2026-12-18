@@ -37,11 +37,11 @@ private const val OCR_LONG_EDGE_PIXELS = 2400
  * PDFs are rendered and OCR'd too, rather than using their embedded text: Android's embedded text API
  * doesn't give reliable per-line positions, and OCR gives every document the same layout information.
  */
-class DocumentTextReader @Inject constructor(
+class DocumentReader @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
 
-    suspend fun read(documentUri: Uri): DocumentText = withContext(Dispatchers.IO) {
+    suspend fun read(documentUri: Uri): Document = withContext(Dispatchers.IO) {
         val mimeType = context.contentResolver.getType(documentUri)
         val pages = try {
             TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).use { recognizer ->
@@ -61,7 +61,7 @@ class DocumentTextReader @Inject constructor(
             throw NonRetryableException(DocumentErrorCode.UNREADABLE, exception)
         }
         if (pages.all { it.lines.isEmpty() }) throw BadRequestException(DocumentErrorCode.NO_TEXT)
-        DocumentText(displayName(documentUri), pages)
+        Document(displayName(documentUri), pages)
     }
 
     private suspend fun readPdf(documentUri: Uri, recognizer: TextRecognizer): List<DocumentPage> {

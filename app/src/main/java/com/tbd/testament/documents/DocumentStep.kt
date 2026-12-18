@@ -7,5 +7,5 @@ sealed interface DocumentStep : TestamentStep {
     data object ChooseDocument : DocumentStep
 
     /** The document's text and layout were read. */
-    data class DocumentRead(val documentText: DocumentText) : DocumentStep
+    data class DocumentRead(val document: Document) : DocumentStep
 }

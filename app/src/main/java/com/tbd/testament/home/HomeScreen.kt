@@ -34,7 +34,7 @@ import com.tbd.testament.R
 import com.tbd.testament.authentication.AuthenticationStep
 import com.tbd.testament.authentication.AuthenticationViewModel
 import com.tbd.testament.documents.DocumentStep
-import com.tbd.testament.documents.DocumentText
+import com.tbd.testament.documents.Document
 import com.tbd.testament.documents.DocumentViewModel
 
 private val DOCUMENT_MIME_TYPES = arrayOf("application/pdf", "image/*")
@@ -108,7 +108,7 @@ fun HomeScreen(
             }
             documentErrorMessage != null ->
                 Text(documentErrorMessage, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-            documentStep is DocumentStep.DocumentRead -> DocumentTextPreview(documentStep.documentText)
+            documentStep is DocumentStep.DocumentRead -> DocumentTextPreview(documentStep.document)
         }
         Spacer(modifier = Modifier.height(24.dp))
         OutlinedButton(onClick = onSignOut, enabled = !isSigningOut) {
@@ -122,13 +122,13 @@ fun HomeScreen(
 
 /** Shows the raw text read from a document, so we can see what recognition rules will have to work with. */
 @Composable
-private fun DocumentTextPreview(documentText: DocumentText) {
+private fun DocumentTextPreview(document: Document) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(documentText.documentName, style = MaterialTheme.typography.titleMedium)
+            Text(document.name, style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = documentText.text,
+                text = document.text,
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())

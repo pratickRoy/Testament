@@ -3,7 +3,7 @@ package com.tbd.testament.documents
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class DocumentTextTest {
+class DocumentTest {
 
     @Test
     fun putsTableCellsReadColumnByColumnBackIntoRows() {
@@ -38,14 +38,14 @@ class DocumentTextTest {
 
     @Test
     fun separatesPagesWithABlankLine() {
-        val documentText = DocumentText(
-            documentName = "statement.pdf",
+        val document = Document(
+            name = "statement.pdf",
             pages = listOf(
                 DocumentPage(100, 100, listOf(DocumentLine("Page one", DocumentBounds(0, 0, 50, 10)))),
                 DocumentPage(100, 100, listOf(DocumentLine("Page two", DocumentBounds(0, 0, 50, 10)))),
             )
         )
 
-        assertEquals("Page one\n\nPage two", documentText.text)
+        assertEquals("Page one\n\nPage two", document.text)
     }
 }
