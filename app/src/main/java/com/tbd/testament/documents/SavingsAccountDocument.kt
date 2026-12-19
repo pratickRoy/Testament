@@ -6,20 +6,33 @@ import com.tbd.testament.documents.recognition.rules.KnownNameRule
 import com.tbd.testament.documents.recognition.rules.TextPatternRule
 import java.math.BigDecimal
 
+// A day, month and year with any common separator.
+// Matches: "31-03-2026", "31/03/26", "31 Mar 2026", "01 March, 2026"
 private const val DATE = """\d{1,2}[-/. ](?:\d{1,2}|[A-Za-z]{3,9})[-/. ,]+\d{2,4}"""
 
-// Same line as the label, or the next line when the label ends with a colon
+// What can sit between a balance label and its amount: an optional "(INR)", an optional ":" or "-" (after
+// which the amount may be on the next line), and an optional currency.
+// Matches (between "Balance" and the amount): ": ", " : Rs. ", " (INR) ", " :\n₹ "
 private const val LABEL_TO_AMOUNT = """[ \t]*(?:\((?:in\s+)?(?:Rs\.?|INR|₹)\))?[ \t]*(?:[:\-][ \t]*\n?)?[ \t]*(?:(?:Rs\.?|INR|₹)[ \t]*)?"""
 
-// Groups: 1 = minus sign, 2 = digits, 3 = Cr/Dr
+// An amount with Indian or Western digit grouping, up to two decimals, and an optional Cr/Dr. It never
+// stops inside a longer number. Groups: 1 = minus sign, 2 = digits, 3 = Cr/Dr.
+// Matches: "8,900", "1,23,456.78", "-250.00" (1 = "-"), "250.00 Dr" (3 = "Dr"), "1,000.00 Cr"
 private const val AMOUNT = """(-)?(\d(?:[\d,]*\d)?(?:\.\d{1,2})?)(?![\d,])(?:[ \t]*(Cr|Dr)\b)?"""
 
+// An account number after its label; digits, X or * for masked digits, and hyphens. Group 1 = the number.
+// Matches: "Account Number: 30123456789", "A/c No. : 50100123456789", "Acct # 0123-0530-0004-567",
+// "Account No: XXXXXXXX4321". Length and digit count are checked by the field, not here.
 private val accountNumberPattern = Regex(
     """\b(?:account|a/c|acct)\.?\s*(?:number|no\.?|num|#)\s*[:.\-]?\s*([0-9Xx*]+(?:-[0-9Xx*]+)*)""",
     RegexOption.IGNORE_CASE,
 )
 
-// Scored by preference: a closing balance is the most reliable "current" balance on a statement
+// A labelled balance, optionally "as on <date>", then its amount. Scored by preference: a closing balance is
+// the most reliable "current" balance on a statement.
+// Matches: "Closing Balance: Rs. 1,23,456.78 Cr", "Available Balance :\n₹ 45,210.50",
+// "Clear Balance as on 31/03/2026 : 7,000.00", "Cleared Balance (INR) 7,000.00",
+// and, with no label before it, "Balance as on 31-Mar-2026 : INR 8,900"
 private val currentBalancePatternsByScore = listOf(
     "closing" to 0.9,
     "available" to 0.8,
@@ -30,6 +43,8 @@ private val currentBalancePatternsByScore = listOf(
     Regex("""\b$label\s+balance(?:\s+as\s+(?:on|of|at)\s+$DATE)?$LABEL_TO_AMOUNT$AMOUNT""", RegexOption.IGNORE_CASE) to score
 } + (Regex("""\bbalance\s+as\s+(?:on|of|at)\s+$DATE$LABEL_TO_AMOUNT$AMOUNT""", RegexOption.IGNORE_CASE) to 0.6)
 
+// An IFSC code: four letters for the bank, a zero, then six characters for the branch. Group 1 = the bank.
+// Matches: "SBIN0001234" (1 = "SBIN"), "UTIB0000123" (1 = "UTIB")
 private val ifscCodePattern = Regex("""\b([A-Z]{4})0[A-Z0-9]{6}\b""")
 
 private class IndianBank(val name: String, val ifscPrefix: String, val aliases: List<String> = emptyList())
