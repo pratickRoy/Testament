@@ -1,5 +1,6 @@
 package com.tbd.testament.documents.recognition
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -7,15 +8,10 @@ import org.junit.Test
 /** Checks the classes the processor generated from ExampleRecordDocument. */
 class GeneratedDocumentDefinitionTest {
 
-    /**
-     * Builds the candidate the way a finder will: each schema field's candidates, scored by the schema's
-     * scorer, handed to candidateOf. Null when the scorer rejects them.
-     */
+    /** The generated candidate, found through the rule finder; null when the scorer rejects it. */
     private fun findCandidate(vararg lines: String): ExampleRecordCandidate? {
-        val document = documentOfLines(*lines)
-        val candidatesByField = ExampleRecordSchema.fields.associate { it.field to it.field.findCandidates(document) }
-        val score = ExampleRecordSchema.scorer.score(ExampleRecordSchema.fields.map { candidatesByField.getValue(it.field) }) ?: return null
-        return ExampleRecordSchema.candidateOf(FoundCandidates(candidatesByField), score)
+        val finder = RuleCandidateFinder(mapOf(ExampleRecord::class.java to ExampleRecordSchema))
+        return runBlocking { finder.find(documentOfLines(*lines)) }.singleOrNull() as ExampleRecordCandidate?
     }
 
     private fun candidateOf(vararg lines: String): ExampleRecordCandidate = findCandidate(*lines)!!
