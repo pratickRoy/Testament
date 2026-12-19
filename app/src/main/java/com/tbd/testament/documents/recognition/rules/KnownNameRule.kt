@@ -3,7 +3,6 @@ package com.tbd.testament.documents.recognition.rules
 import com.tbd.testament.documents.Document
 import com.tbd.testament.documents.recognition.FieldCandidate
 import com.tbd.testament.documents.recognition.FieldRule
-import com.tbd.testament.documents.recognition.FieldRuleContext
 
 /**
  * Known names, each with aliases, found in the text earliest first. A name inside a longer match isn't a
@@ -18,7 +17,7 @@ class KnownNameRule<T : Any>(aliasesByValue: Map<T, List<String>>, private val s
         }
     }
 
-    override suspend fun findCandidates(document: Document, context: FieldRuleContext): List<FieldCandidate<T>> {
+    override fun findCandidates(document: Document): List<FieldCandidate<T>> {
         val text = document.text
         val matches = patternsByValue.flatMap { (value, patterns) ->
             patterns.flatMap { pattern -> pattern.findAll(text).map { value to it.range } }
