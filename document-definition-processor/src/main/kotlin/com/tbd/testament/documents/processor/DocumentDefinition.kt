@@ -6,6 +6,7 @@ import com.squareup.kotlinpoet.TypeName
 /** What a @TestamentDocumentDefinition object declares, read from its source. */
 class DocumentDefinition(
     val definitionClassName: ClassName,
+    val scorerClassName: ClassName,
     val members: List<DefinitionMember>,
 ) {
     /** `SavingsAccountDocument` → `SavingsAccount`. */

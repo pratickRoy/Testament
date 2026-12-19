@@ -9,7 +9,9 @@ import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
+import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.validate
+import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
 import com.squareup.kotlinpoet.ksp.writeTo
@@ -43,12 +45,28 @@ class TestamentDocumentDefinitionProcessor(
             logger.error("$definitionName must be named after its document with a \"Document\" suffix, e.g. SavingsAccountDocument", declaration)
             return null
         }
+        val scorerClassName = readScorer(declaration) ?: return null
         val members = readMembers(declaration, propertyPathPrefix = emptyList())
         if (members.none { it.leafFields().isNotEmpty() }) {
             logger.error("$definitionName has no Field properties", declaration)
             return null
         }
-        return DocumentDefinition(declaration.toClassName(), members)
+        return DocumentDefinition(declaration.toClassName(), scorerClassName, members)
+    }
+
+    /** The annotation's `scorer`, which must be an object; FullMatchScorer when it isn't given. */
+    private fun readScorer(declaration: KSClassDeclaration): ClassName? {
+        val annotation = declaration.annotations.first {
+            it.annotationType.resolve().declaration.qualifiedName?.asString() == RecognitionNames.definitionAnnotation.canonicalName
+        }
+        val scorerType = annotation.arguments.firstOrNull { it.name?.asString() == "scorer" }?.value as? KSType
+            ?: return RecognitionNames.fullMatchScorer
+        val scorerDeclaration = scorerType.declaration as KSClassDeclaration
+        if (scorerDeclaration.classKind != ClassKind.OBJECT) {
+            logger.error("The scorer ${scorerDeclaration.simpleName.asString()} must be an object", declaration)
+            return null
+        }
+        return scorerDeclaration.toClassName()
     }
 
     private fun readMembers(owner: KSClassDeclaration, propertyPathPrefix: List<String>): List<DefinitionMember> =
