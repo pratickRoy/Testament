@@ -1,8 +1,9 @@
 package com.tbd.testament.documents
 
 import com.tbd.testament.documents.recognition.FieldCandidate
-import com.tbd.testament.documents.recognition.FoundCandidates
+import com.tbd.testament.documents.recognition.RuleCandidateFinder
 import com.tbd.testament.documents.recognition.FullMatchScorer
+import kotlinx.coroutines.runBlocking
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -18,12 +19,10 @@ class SavingsAccountDocumentTest {
         return Document("statement.pdf", listOf(DocumentPage(800, 1200, lines)))
     }
 
-    /** Runs every field's rules, scores them, and builds the generated candidate; null when the scorer rejects it. */
+    /** The generated candidate, found through the rule finder; null when the scorer rejects it. */
     private fun findCandidate(statementText: String): SavingsAccountCandidate? {
-        val document = documentOf(statementText)
-        val candidatesByField = SavingsAccountSchema.fields.associate { it.field to it.field.findCandidates(document) }
-        val score = SavingsAccountSchema.scorer.score(SavingsAccountSchema.fields.map { candidatesByField.getValue(it.field) }) ?: return null
-        return SavingsAccountSchema.candidateOf(FoundCandidates(candidatesByField), score)
+        val finder = RuleCandidateFinder(mapOf(SavingsAccount::class.java to SavingsAccountSchema))
+        return runBlocking { finder.find(documentOf(statementText)) }.singleOrNull() as SavingsAccountCandidate?
     }
 
     private fun recognize(statementText: String): SavingsAccount? = findCandidate(statementText)?.resolve()
