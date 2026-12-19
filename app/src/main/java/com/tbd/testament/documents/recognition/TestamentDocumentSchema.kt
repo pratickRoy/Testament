@@ -1,8 +1,8 @@
 package com.tbd.testament.documents.recognition
 
 /**
- * What code that works across document types needs to know about one of them: its fields, and how to build
- * its candidate. Generated from each @TestamentDocumentDefinition, e.g. SavingsAccountSchema, and registered
+ * What code that works across document types needs to know about one of them: its fields, its scorer, and
+ * how to build its candidate. Generated from each @TestamentDocumentDefinition, e.g. SavingsAccountSchema, and registered
  * with Hilt under its document type.
  */
 interface TestamentDocumentSchema<C : TestamentDocumentCandidate> {
@@ -10,7 +10,9 @@ interface TestamentDocumentSchema<C : TestamentDocumentCandidate> {
     /** Every leaf field, nested ones included, in declaration order. */
     val fields: List<SchemaField>
 
-    fun candidateOf(foundCandidates: FoundCandidates): C
+    val scorer: DocumentScorer
+
+    fun candidateOf(foundCandidates: FoundCandidates, score: Double): C
 }
 
 /** A field and where it sits in the generated classes, e.g. `account.number`. */

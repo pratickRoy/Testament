@@ -3,6 +3,7 @@ package com.tbd.testament.documents.processor
 import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
+import com.squareup.kotlinpoet.DOUBLE
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
@@ -27,10 +28,11 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
         return fileOf(definition.documentClassName, documentClass)
     }
 
-    // SavingsAccountCandidate(bankName: List<FieldCandidate<String>>, account: AccountCandidate)
+    // SavingsAccountCandidate(bankName: List<FieldCandidate<String>>, account: AccountCandidate, score: Double)
     private fun candidateFile(): FileSpec {
         val fieldCandidatesType = LIST.parameterizedBy(LIST.parameterizedBy(RecognitionNames.fieldCandidate.parameterizedBy(STAR)))
-        val candidateClass = dataClass(definition.candidateClassName, definition.members, NestedClassNaming.Candidate) {
+        val scoreProperty = PropertySpec.builder("score", DOUBLE, KModifier.OVERRIDE).initializer("score").build()
+        val candidateClass = dataClass(definition.candidateClassName, definition.members, NestedClassNaming.Candidate, listOf(scoreProperty)) {
             candidateListOf(it.valueTypeName)
         }
             .addKdoc("Every value each field of [%T] found. Generated from [%T].", definition.documentClassName, definition.definitionClassName)
@@ -57,7 +59,7 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
         return fileOf(definition.candidateClassName, candidateClass)
     }
 
-    // SavingsAccountSchema: the fields with their paths, and how to build the candidate
+    // SavingsAccountSchema: the fields with their paths, the scorer, and how to build the candidate
     private fun schemaFile(): FileSpec {
         val schemaFields = CodeBlock.builder().add("listOf(\n⇥")
         definition.leafFields.forEach { leafField ->
@@ -73,14 +75,20 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
                     .initializer(schemaFields.build())
                     .build()
             )
+            .addProperty(
+                PropertySpec.builder("scorer", RecognitionNames.documentScorer, KModifier.OVERRIDE)
+                    .initializer("%T", definition.scorerClassName)
+                    .build()
+            )
             .addFunction(
                 FunSpec.builder("candidateOf")
                     .addModifiers(KModifier.OVERRIDE)
                     .addParameter("foundCandidates", RecognitionNames.foundCandidates)
+                    .addParameter("score", DOUBLE)
                     .returns(definition.candidateClassName)
                     .addStatement(
                         "return %L",
-                        construction(definition.candidateClassName, definition.members, NestedClassNaming.Candidate) { leafField ->
+                        construction(definition.candidateClassName, definition.members, NestedClassNaming.Candidate, extraArguments = "score = score") { leafField ->
                             CodeBlock.of("foundCandidates[%L]", definitionFieldReference(leafField))
                         },
                     )
@@ -110,11 +118,15 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
         return fileOf(definition.schemaModuleClassName, moduleObject)
     }
 
-    /** A data class with one constructor property per member; nested groups become nested data classes. */
+    /**
+     * A data class with one constructor property per member, then [extraProperties]; nested groups become
+     * nested data classes.
+     */
     private fun dataClass(
         className: ClassName,
         members: List<DefinitionMember>,
         nestedClassNaming: NestedClassNaming,
+        extraProperties: List<PropertySpec> = emptyList(),
         leafType: (LeafField) -> TypeName,
     ): TypeSpec.Builder {
         val builder = TypeSpec.classBuilder(className).addModifiers(KModifier.DATA)
@@ -123,11 +135,11 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
                 is LeafField -> PropertySpec.builder(member.propertyName, leafType(member)).initializer(member.propertyName).build()
                 is NestedGroup -> {
                     val nestedClassName = className.nestedClass(nestedClassNaming.nameOf(member))
-                    builder.addType(dataClass(nestedClassName, member.members, nestedClassNaming, leafType).build())
+                    builder.addType(dataClass(nestedClassName, member.members, nestedClassNaming, leafType = leafType).build())
                     PropertySpec.builder(member.propertyName, nestedClassName).initializer(member.propertyName).build()
                 }
             }
-        }
+        } + extraProperties
         val constructor = FunSpec.constructorBuilder()
         properties.forEach { constructor.addParameter(it.name, it.type) }
         return builder.primaryConstructor(constructor.build()).addProperties(properties)
@@ -138,6 +150,7 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
         className: ClassName,
         members: List<DefinitionMember>,
         nestedClassNaming: NestedClassNaming,
+        extraArguments: String? = null,
         leafValue: (LeafField) -> CodeBlock,
     ): CodeBlock {
         val code = CodeBlock.builder().add("%T(\n⇥", className)
@@ -147,10 +160,11 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
                 is NestedGroup -> code.add(
                     "%N = %L,\n",
                     member.propertyName,
-                    construction(className.nestedClass(nestedClassNaming.nameOf(member)), member.members, nestedClassNaming, leafValue),
+                    construction(className.nestedClass(nestedClassNaming.nameOf(member)), member.members, nestedClassNaming, leafValue = leafValue),
                 )
             }
         }
+        extraArguments?.let { code.add("%L,\n", it) }
         return code.add("⇤)").build()
     }
 

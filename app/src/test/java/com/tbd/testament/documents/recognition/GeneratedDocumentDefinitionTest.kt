@@ -7,12 +7,18 @@ import org.junit.Test
 /** Checks the classes the processor generated from ExampleRecordDocument. */
 class GeneratedDocumentDefinitionTest {
 
-    /** Builds the candidate the way a finder will: each schema field's candidates, handed to candidateOf. */
-    private fun candidateOf(vararg lines: String): ExampleRecordCandidate {
+    /**
+     * Builds the candidate the way a finder will: each schema field's candidates, scored by the schema's
+     * scorer, handed to candidateOf. Null when the scorer rejects them.
+     */
+    private fun findCandidate(vararg lines: String): ExampleRecordCandidate? {
         val document = documentOfLines(*lines)
         val candidatesByField = ExampleRecordSchema.fields.associate { it.field to it.field.findCandidates(document) }
-        return ExampleRecordSchema.candidateOf(FoundCandidates(candidatesByField))
+        val score = ExampleRecordSchema.scorer.score(ExampleRecordSchema.fields.map { candidatesByField.getValue(it.field) }) ?: return null
+        return ExampleRecordSchema.candidateOf(FoundCandidates(candidatesByField), score)
     }
+
+    private fun candidateOf(vararg lines: String): ExampleRecordCandidate = findCandidate(*lines)!!
 
     @Test
     fun documentClassMirrorsTheDefinitionsNesting() {
@@ -31,8 +37,23 @@ class GeneratedDocumentDefinitionTest {
     }
 
     @Test
+    fun schemaCarriesTheScorerNamedInTheDefinition() {
+        assertEquals(TitleScoreScorer, ExampleRecordSchema.scorer)
+    }
+
+    @Test
+    fun candidateCarriesItsScore() {
+        assertEquals(0.7, candidateOf("Title: Passbook", "Name: Asha", "PIN: 560034").score, 0.0)
+    }
+
+    @Test
+    fun noCandidateWhenTheScorerRejectsIt() {
+        assertNull(findCandidate("Name: Asha", "PIN: 560034"))
+    }
+
+    @Test
     fun candidateNestedClassesAreNamedAsCandidates() {
-        val holder: ExampleRecordCandidate.HolderCandidate = candidateOf("Name: Asha").holder
+        val holder: ExampleRecordCandidate.HolderCandidate = candidateOf("Title: Passbook", "Name: Asha").holder
 
         assertEquals(listOf(FieldCandidate("Asha", 0.9)), holder.name)
         assertEquals(emptyList<FieldCandidate<Int>>(), holder.address.pinCode)

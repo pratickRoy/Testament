@@ -10,6 +10,8 @@ object RecognitionNames {
     val field = ClassName(RECOGNITION_PACKAGE, "Field")
     val fieldCandidate = ClassName(RECOGNITION_PACKAGE, "FieldCandidate")
     val foundCandidates = ClassName(RECOGNITION_PACKAGE, "FoundCandidates")
+    val documentScorer = ClassName(RECOGNITION_PACKAGE, "DocumentScorer")
+    val fullMatchScorer = ClassName(RECOGNITION_PACKAGE, "FullMatchScorer")
     val schemaField = ClassName(RECOGNITION_PACKAGE, "SchemaField")
     val testamentDocumentSchema = ClassName(RECOGNITION_PACKAGE, "TestamentDocumentSchema")
     val testamentDocument = ClassName(RECOGNITION_PACKAGE, "TestamentDocument")

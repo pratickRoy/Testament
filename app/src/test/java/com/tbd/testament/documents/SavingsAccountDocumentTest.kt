@@ -2,6 +2,7 @@ package com.tbd.testament.documents
 
 import com.tbd.testament.documents.recognition.FieldCandidate
 import com.tbd.testament.documents.recognition.FoundCandidates
+import com.tbd.testament.documents.recognition.FullMatchScorer
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -9,20 +10,23 @@ import org.junit.Test
 
 class SavingsAccountDocumentTest {
 
-    /**
-     * Lays each line of the statement out on its own row of a single page, as OCR would, then runs every
-     * field's rules and builds the generated candidate from them.
-     */
-    private fun findCandidate(statementText: String): SavingsAccountCandidate {
+    /** Lays each line of the statement out on its own row of a single page, as OCR would. */
+    private fun documentOf(statementText: String): Document {
         val lines = statementText.lines().mapIndexed { index, line ->
             DocumentLine(line, DocumentBounds(left = 0, top = index * 30, right = 800, bottom = index * 30 + 20))
         }
-        val document = Document("statement.pdf", listOf(DocumentPage(800, 1200, lines)))
-        val candidatesByField = SavingsAccountSchema.fields.associate { it.field to it.field.findCandidates(document) }
-        return SavingsAccountSchema.candidateOf(FoundCandidates(candidatesByField))
+        return Document("statement.pdf", listOf(DocumentPage(800, 1200, lines)))
     }
 
-    private fun recognize(statementText: String): SavingsAccount? = findCandidate(statementText).resolve()
+    /** Runs every field's rules, scores them, and builds the generated candidate; null when the scorer rejects it. */
+    private fun findCandidate(statementText: String): SavingsAccountCandidate? {
+        val document = documentOf(statementText)
+        val candidatesByField = SavingsAccountSchema.fields.associate { it.field to it.field.findCandidates(document) }
+        val score = SavingsAccountSchema.scorer.score(SavingsAccountSchema.fields.map { candidatesByField.getValue(it.field) }) ?: return null
+        return SavingsAccountSchema.candidateOf(FoundCandidates(candidatesByField), score)
+    }
+
+    private fun recognize(statementText: String): SavingsAccount? = findCandidate(statementText)?.resolve()
 
     @Test
     fun recognizesStatementWithAllFieldsOnLabelledLines() {
@@ -150,7 +154,7 @@ class SavingsAccountDocumentTest {
             Available Balance: 7,000.00
         """.trimIndent()
 
-        val candidate = findCandidate(statementText)
+        val candidate = findCandidate(statementText)!!
 
         assertEquals(
             listOf(FieldCandidate("7500.00".toBigDecimal(), 0.9), FieldCandidate("7000.00".toBigDecimal(), 0.8)),
@@ -160,14 +164,28 @@ class SavingsAccountDocumentTest {
     }
 
     @Test
-    fun doesNotResolveStatementMissingAField() {
+    fun scoresByAddingEachFieldsBestScoreByDefault() {
+        val statementText = """
+            Axis Bank
+            Account No: 912010012345678
+            Closing Balance: 7,500.00
+            Available Balance: 7,000.00
+        """.trimIndent()
+
+        // Bank name 0.9, account number 0.9, closing balance 0.9 (available's 0.8 isn't the best)
+        assertEquals(FullMatchScorer, SavingsAccountSchema.scorer)
+        assertEquals(2.7, findCandidate(statementText)!!.score, 0.0001)
+    }
+
+    @Test
+    fun rejectsStatementMissingAField() {
         val statementText = """
             Kotak Mahindra Bank
             Savings Account
             Account No: 1234567890
         """.trimIndent()
 
-        assertNull(recognize(statementText))
+        assertNull(findCandidate(statementText))
     }
 
     @Test
@@ -179,7 +197,8 @@ class SavingsAccountDocumentTest {
             Closing Balance: 100.00
         """.trimIndent()
 
-        assertEquals(emptyList<FieldCandidate<String>>(), findCandidate(statementText).account.number)
+        assertEquals(emptyList<FieldCandidate<String>>(), SavingsAccountDocument.Account.number.findCandidates(documentOf(statementText)))
+        assertNull(findCandidate(statementText))
     }
 
     @Test
@@ -193,6 +212,7 @@ class SavingsAccountDocumentTest {
             10,000.00  5,000.00  2,000.00  13,000.00
         """.trimIndent()
 
-        assertEquals(emptyList<FieldCandidate<BigDecimal>>(), findCandidate(statementText).account.currentBalance)
+        assertEquals(emptyList<FieldCandidate<BigDecimal>>(), SavingsAccountDocument.Account.currentBalance.findCandidates(documentOf(statementText)))
+        assertNull(findCandidate(statementText))
     }
 }
