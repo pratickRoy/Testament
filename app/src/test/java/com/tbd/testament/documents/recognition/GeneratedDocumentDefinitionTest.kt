@@ -31,6 +31,15 @@ class GeneratedDocumentDefinitionTest {
     }
 
     @Test
+    fun candidateNestedClassesAreNamedAsCandidates() {
+        val holder: ExampleRecordCandidate.HolderCandidate = candidateOf("Name: Asha").holder
+
+        assertEquals(listOf(FieldCandidate("Asha", 0.9)), holder.name)
+        assertEquals(emptyList<FieldCandidate<Int>>(), holder.address.pinCode)
+        assertEquals(ExampleRecordCandidate.HolderCandidate.AddressCandidate::class, holder.address::class)
+    }
+
+    @Test
     fun candidateOfPutsEachFieldsCandidatesInItsTypedProperty() {
         val candidate = candidateOf("Title: Passbook", "Name: Asha", "PIN: 560034", "PIN: 400001")
 

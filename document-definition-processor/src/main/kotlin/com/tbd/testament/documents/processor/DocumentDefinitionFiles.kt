@@ -20,17 +20,19 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
 
     // SavingsAccount(bankName: String, account: Account) with nested Account(number: String, ...)
     private fun documentFile(): FileSpec {
-        val documentClass = dataClass(definition.documentClassName, definition.members) { it.valueTypeName }
+        val documentClass = dataClass(definition.documentClassName, definition.members, NestedClassNaming.Document) { it.valueTypeName }
             .addKdoc("Generated from [%T]; edit that definition instead.", definition.definitionClassName)
             .addSuperinterface(RecognitionNames.testamentDocument)
             .build()
         return fileOf(definition.documentClassName, documentClass)
     }
 
-    // SavingsAccountCandidate(bankName: List<FieldCandidate<String>>, account: Account)
+    // SavingsAccountCandidate(bankName: List<FieldCandidate<String>>, account: AccountCandidate)
     private fun candidateFile(): FileSpec {
         val fieldCandidatesType = LIST.parameterizedBy(LIST.parameterizedBy(RecognitionNames.fieldCandidate.parameterizedBy(STAR)))
-        val candidateClass = dataClass(definition.candidateClassName, definition.members) { candidateListOf(it.valueTypeName) }
+        val candidateClass = dataClass(definition.candidateClassName, definition.members, NestedClassNaming.Candidate) {
+            candidateListOf(it.valueTypeName)
+        }
             .addKdoc("Every value each field of [%T] found. Generated from [%T].", definition.documentClassName, definition.definitionClassName)
             .addSuperinterface(RecognitionNames.testamentDocumentCandidate)
             .addProperty(
@@ -45,7 +47,9 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
                     .addStatement("if (fieldCandidates.any { it.size != 1 }) return null")
                     .addStatement(
                         "return %L",
-                        construction(definition.documentClassName, definition.members) { CodeBlock.of("%L.single().value", it.path) },
+                        construction(definition.documentClassName, definition.members, NestedClassNaming.Document) {
+                            CodeBlock.of("%L.single().value", it.path)
+                        },
                     )
                     .build()
             )
@@ -76,7 +80,7 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
                     .returns(definition.candidateClassName)
                     .addStatement(
                         "return %L",
-                        construction(definition.candidateClassName, definition.members) { leafField ->
+                        construction(definition.candidateClassName, definition.members, NestedClassNaming.Candidate) { leafField ->
                             CodeBlock.of("foundCandidates[%L]", definitionFieldReference(leafField))
                         },
                     )
@@ -107,14 +111,19 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
     }
 
     /** A data class with one constructor property per member; nested groups become nested data classes. */
-    private fun dataClass(className: ClassName, members: List<DefinitionMember>, leafType: (LeafField) -> TypeName): TypeSpec.Builder {
+    private fun dataClass(
+        className: ClassName,
+        members: List<DefinitionMember>,
+        nestedClassNaming: NestedClassNaming,
+        leafType: (LeafField) -> TypeName,
+    ): TypeSpec.Builder {
         val builder = TypeSpec.classBuilder(className).addModifiers(KModifier.DATA)
         val properties = members.map { member ->
             when (member) {
                 is LeafField -> PropertySpec.builder(member.propertyName, leafType(member)).initializer(member.propertyName).build()
                 is NestedGroup -> {
-                    val nestedClassName = className.nestedClass(member.className)
-                    builder.addType(dataClass(nestedClassName, member.members, leafType).build())
+                    val nestedClassName = className.nestedClass(nestedClassNaming.nameOf(member))
+                    builder.addType(dataClass(nestedClassName, member.members, nestedClassNaming, leafType).build())
                     PropertySpec.builder(member.propertyName, nestedClassName).initializer(member.propertyName).build()
                 }
             }
@@ -128,6 +137,7 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
     private fun construction(
         className: ClassName,
         members: List<DefinitionMember>,
+        nestedClassNaming: NestedClassNaming,
         leafValue: (LeafField) -> CodeBlock,
     ): CodeBlock {
         val code = CodeBlock.builder().add("%T(\n⇥", className)
@@ -137,7 +147,7 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
                 is NestedGroup -> code.add(
                     "%N = %L,\n",
                     member.propertyName,
-                    construction(className.nestedClass(member.className), member.members, leafValue),
+                    construction(className.nestedClass(nestedClassNaming.nameOf(member)), member.members, nestedClassNaming, leafValue),
                 )
             }
         }
@@ -151,4 +161,12 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
 
     private fun fileOf(className: ClassName, type: TypeSpec) =
         FileSpec.builder(className).addType(type).build()
+}
+
+/** How a nested group's class is named: `Account` in the document, `AccountCandidate` in the candidate. */
+private enum class NestedClassNaming(private val suffix: String) {
+    Document(""),
+    Candidate("Candidate");
+
+    fun nameOf(group: NestedGroup) = group.className + suffix
 }
