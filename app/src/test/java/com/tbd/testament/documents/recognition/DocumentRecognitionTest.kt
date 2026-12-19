@@ -3,14 +3,9 @@ package com.tbd.testament.documents.recognition
 import com.tbd.testament.documents.Document
 import com.tbd.testament.documents.recognition.rules.KnownNameRule
 import com.tbd.testament.documents.recognition.rules.TextPatternRule
-import com.tbd.testament.documents.recognition.validators.LengthValidator
-import com.tbd.testament.documents.recognition.validators.MinimumDigitsValidator
-import com.tbd.testament.documents.recognition.validators.OneOfValidator
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DocumentRecognitionTest {
@@ -66,20 +61,10 @@ class DocumentRecognitionTest {
     }
 
     @Test
-    fun fieldDropsCandidatesThatFailItsValidators() = runBlocking {
-        val field = Field(rules = listOf(digitsRule), validators = listOf(FieldValidator { it < 100 }))
+    fun fieldDropsCandidatesThatFailItsCheck() = runBlocking {
+        val field = Field(rules = listOf(digitsRule), isValid = { it < 100 })
 
         assertEquals(listOf(FieldCandidate(7, 0.5)), field.findCandidates(documentOfLines("7 420"), FieldRuleContext()))
-    }
-
-    @Test
-    fun validatorsCheckLengthDigitsAndAllowedValues() {
-        assertTrue(LengthValidator(3..4).isValid("1234"))
-        assertFalse(LengthValidator(3..4).isValid("12345"))
-        assertTrue(MinimumDigitsValidator(2).isValid("XX12"))
-        assertFalse(MinimumDigitsValidator(2).isValid("XXX1"))
-        assertTrue(OneOfValidator(listOf("Axis Bank")).isValid("Axis Bank"))
-        assertFalse(OneOfValidator(listOf("Axis Bank")).isValid("Bank of Axis"))
     }
 
     @Test

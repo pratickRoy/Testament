@@ -4,9 +4,6 @@ import com.tbd.testament.documents.recognition.Field
 import com.tbd.testament.documents.recognition.TestamentDocumentDefinition
 import com.tbd.testament.documents.recognition.rules.KnownNameRule
 import com.tbd.testament.documents.recognition.rules.TextPatternRule
-import com.tbd.testament.documents.recognition.validators.LengthValidator
-import com.tbd.testament.documents.recognition.validators.MinimumDigitsValidator
-import com.tbd.testament.documents.recognition.validators.OneOfValidator
 import java.math.BigDecimal
 
 private const val DATE = """\d{1,2}[-/. ](?:\d{1,2}|[A-Za-z]{3,9})[-/. ,]+\d{2,4}"""
@@ -82,7 +79,7 @@ object SavingsAccountDocument {
             KnownNameRule(indianBanks.associate { bank -> bank.name to listOf(bank.name) + bank.aliases }, score = 0.9),
             TextPatternRule(ifscCodePattern, score = 0.8) { match -> indianBanks.find { it.ifscPrefix == match.groupValues[1] }?.name },
         ),
-        validators = listOf(OneOfValidator(indianBanks.map { it.name })),
+        isValid = { bankName -> indianBanks.any { it.name == bankName } },
     )
 
     object Account {
@@ -90,7 +87,7 @@ object SavingsAccountDocument {
         // Indian account numbers are 9 to 18 digits; statements often mask all but the last few
         val number = Field(
             rules = listOf(TextPatternRule(accountNumberPattern, score = 0.9) { match -> match.groupValues[1].replace("-", "") }),
-            validators = listOf(LengthValidator(9..18), MinimumDigitsValidator(4)),
+            isValid = { accountNumber -> accountNumber.length in 9..18 && accountNumber.count(Char::isDigit) >= 4 },
         )
 
         val currentBalance = Field(
