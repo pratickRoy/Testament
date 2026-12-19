@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tbd.testament.TestamentException
+import com.tbd.testament.documents.recognition.TestamentDocumentRecognition
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +17,7 @@ import javax.inject.Inject
 @HiltViewModel
 class DocumentViewModel @Inject constructor(
     private val documentReader: DocumentReader,
-    private val documentRecognition: DocumentRecognition,
+    private val documentRecognition: TestamentDocumentRecognition,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(DocumentState())

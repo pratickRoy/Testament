@@ -1,28 +1,23 @@
-package com.tbd.testament.documents
+package com.tbd.testament.documents.recognition
 
-/** One way of finding a field's value. A new approach, such as a layout rule, is a new implementation. */
-fun interface FieldRule<T : Any> {
-    fun findCandidates(document: Document): List<FieldCandidate<T>>
-}
-
-// Where a candidate was found can be added here when the picker UI needs it, without changing rules
-data class FieldCandidate<T : Any>(val value: T)
+import com.tbd.testament.documents.Document
 
 /** Every match of a pattern in the document's reading-order text, converted to a value; null skips a match. */
 class TextPatternRule<T : Any>(
     private val pattern: Regex,
+    private val score: Double,
     private val convert: (MatchResult) -> T?,
 ) : FieldRule<T> {
 
-    override fun findCandidates(document: Document): List<FieldCandidate<T>> =
-        pattern.findAll(document.text).mapNotNull { convert(it) }.map { FieldCandidate(it) }.toList()
+    override suspend fun findCandidates(document: Document, context: FieldRuleContext): List<FieldCandidate<T>> =
+        pattern.findAll(document.text).mapNotNull { convert(it) }.map { FieldCandidate(it, score) }.toList()
 }
 
 /**
  * Known names, each with aliases, found in the text earliest first. A name inside a longer match isn't a
  * separate mention, e.g. "Bank of India" inside "State Bank of India".
  */
-class KnownNameRule<T : Any>(aliasesByValue: Map<T, List<String>>) : FieldRule<T> {
+class KnownNameRule<T : Any>(aliasesByValue: Map<T, List<String>>, private val score: Double) : FieldRule<T> {
 
     private val patternsByValue = aliasesByValue.mapValues { (_, aliases) ->
         aliases.map { alias ->
@@ -31,7 +26,7 @@ class KnownNameRule<T : Any>(aliasesByValue: Map<T, List<String>>) : FieldRule<T
         }
     }
 
-    override fun findCandidates(document: Document): List<FieldCandidate<T>> {
+    override suspend fun findCandidates(document: Document, context: FieldRuleContext): List<FieldCandidate<T>> {
         val text = document.text
         val matches = patternsByValue.flatMap { (value, patterns) ->
             patterns.flatMap { pattern -> pattern.findAll(text).map { value to it.range } }
@@ -41,6 +36,6 @@ class KnownNameRule<T : Any>(aliasesByValue: Map<T, List<String>>) : FieldRule<T
                 matches.any { (_, other) -> other != range && other.first <= range.first && range.last <= other.last }
             }
             .sortedBy { (_, range) -> range.first }
-            .map { (value, _) -> FieldCandidate(value) }
+            .map { (value, _) -> FieldCandidate(value, score) }
     }
 }

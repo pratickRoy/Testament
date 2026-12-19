@@ -129,6 +129,8 @@ private fun DocumentResult(documentStep: DocumentStep) {
             Text(stringResource(R.string.home_document_needs_choice, documentStep.documentName), textAlign = TextAlign.Center)
         is DocumentStep.DocumentRecognized -> when (val document = documentStep.document) {
             is SavingsAccount -> SavingsAccountDetails(documentStep.documentName, document)
+            // Every generated document type gets its own details card here
+            else -> Text(stringResource(R.string.home_document_unrecognized, documentStep.documentName), textAlign = TextAlign.Center)
         }
     }
 }
@@ -142,10 +144,10 @@ private fun SavingsAccountDetails(documentName: String, savingsAccount: SavingsA
             Text(documentName, style = MaterialTheme.typography.bodySmall)
             Spacer(modifier = Modifier.height(12.dp))
             DocumentField(stringResource(R.string.savings_account_bank_name), savingsAccount.bankName)
-            DocumentField(stringResource(R.string.savings_account_account_number), savingsAccount.accountNumber)
+            DocumentField(stringResource(R.string.savings_account_account_number), savingsAccount.account.number)
             DocumentField(
                 stringResource(R.string.savings_account_current_balance),
-                balanceFormat.format(savingsAccount.currentBalance)
+                balanceFormat.format(savingsAccount.account.currentBalance)
             )
         }
     }

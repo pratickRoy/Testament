@@ -1,20 +1,24 @@
 package com.tbd.testament.documents
 
+import com.tbd.testament.documents.recognition.FieldCandidate
+import com.tbd.testament.documents.recognition.FieldRuleContext
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class SavingsAccountTypeTest {
+class SavingsAccountDocumentTest {
 
     /** Lays each line of the statement out on its own row of a single page, as OCR would. */
-    private fun findCandidate(statementText: String): DocumentCandidate? {
+    private fun findCandidate(statementText: String): SavingsAccountCandidate? {
         val lines = statementText.lines().mapIndexed { index, line ->
             DocumentLine(line, DocumentBounds(left = 0, top = index * 30, right = 800, bottom = index * 30 + 20))
         }
-        return RuleBasedRecognizer(SavingsAccountType).findCandidate(Document("statement.pdf", listOf(DocumentPage(800, 1200, lines))))
+        val document = Document("statement.pdf", listOf(DocumentPage(800, 1200, lines)))
+        return runBlocking { SavingsAccountCandidateFinder(FieldRuleContext()).find(document) }
     }
 
-    private fun recognize(statementText: String): SavingsAccount? = findCandidate(statementText)?.resolve() as SavingsAccount?
+    private fun recognize(statementText: String): SavingsAccount? = findCandidate(statementText)?.resolve()
 
     @Test
     fun recognizesStatementWithAllFieldsOnLabelledLines() {
@@ -29,7 +33,7 @@ class SavingsAccountTypeTest {
         """.trimIndent()
 
         assertEquals(
-            SavingsAccount("State Bank of India", "30123456789", "123456.78".toBigDecimal()),
+            SavingsAccount("State Bank of India", SavingsAccount.Account("30123456789", "123456.78".toBigDecimal())),
             recognize(statementText)
         )
     }
@@ -46,7 +50,7 @@ class SavingsAccountTypeTest {
         """.trimIndent()
 
         assertEquals(
-            SavingsAccount("HDFC Bank", "50100123456789", "45210.50".toBigDecimal()),
+            SavingsAccount("HDFC Bank", SavingsAccount.Account("50100123456789", "45210.50".toBigDecimal())),
             recognize(statementText)
         )
     }
@@ -61,7 +65,7 @@ class SavingsAccountTypeTest {
         """.trimIndent()
 
         assertEquals(
-            SavingsAccount("ICICI Bank", "XXXXXXXX4321", "8900".toBigDecimal()),
+            SavingsAccount("ICICI Bank", SavingsAccount.Account("XXXXXXXX4321", "8900".toBigDecimal())),
             recognize(statementText)
         )
     }
@@ -76,7 +80,7 @@ class SavingsAccountTypeTest {
         """.trimIndent()
 
         assertEquals(
-            SavingsAccount("South Indian Bank", "012305300004567", "2500.00".toBigDecimal()),
+            SavingsAccount("South Indian Bank", SavingsAccount.Account("012305300004567", "2500.00".toBigDecimal())),
             recognize(statementText)
         )
     }
@@ -102,7 +106,7 @@ class SavingsAccountTypeTest {
             Closing Balance: 250.00 Dr
         """.trimIndent()
 
-        assertEquals("-250.00".toBigDecimal(), recognize(statementText)?.currentBalance)
+        assertEquals("-250.00".toBigDecimal(), recognize(statementText)?.account?.currentBalance)
     }
 
     @Test
@@ -115,7 +119,7 @@ class SavingsAccountTypeTest {
             Closing Balance: 7,500.00
         """.trimIndent()
 
-        assertEquals("7500.00".toBigDecimal(), recognize(statementText)?.currentBalance)
+        assertEquals("7500.00".toBigDecimal(), recognize(statementText)?.account?.currentBalance)
     }
 
     @Test
@@ -128,7 +132,7 @@ class SavingsAccountTypeTest {
         """.trimIndent()
 
         assertEquals(
-            SavingsAccount("Axis Bank", "912010012345678", "7500.00".toBigDecimal()),
+            SavingsAccount("Axis Bank", SavingsAccount.Account("912010012345678", "7500.00".toBigDecimal())),
             recognize(statementText)
         )
     }
@@ -145,8 +149,8 @@ class SavingsAccountTypeTest {
         val candidate = findCandidate(statementText)
 
         assertEquals(
-            listOf(FieldCandidate("7500.00".toBigDecimal()), FieldCandidate("7000.00".toBigDecimal())),
-            candidate?.fieldCandidates?.get(SavingsAccountType.currentBalance)
+            listOf(FieldCandidate("7500.00".toBigDecimal(), 0.9), FieldCandidate("7000.00".toBigDecimal(), 0.8)),
+            candidate?.account?.currentBalance
         )
         assertNull(candidate?.resolve())
     }
