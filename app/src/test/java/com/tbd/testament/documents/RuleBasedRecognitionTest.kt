@@ -17,6 +17,15 @@ class RuleBasedRecognitionTest {
 
     private val digitsRule = TextPatternRule(Regex("""\d+""")) { it.value.toInt().takeIf { number -> number > 0 } }
 
+    private val savingsAccount = SavingsAccount("Axis Bank", "912010012345678", "1.00".toBigDecimal())
+
+    /** A type whose every field finds the document's numbers, built into a fixed object. */
+    private class NumbersType(fieldCount: Int, rule: FieldRule<Int>, private val created: RecognizedDocument) :
+        DocumentType<RecognizedDocument> {
+        override val fields = (1..fieldCount).map { DocumentField("number$it", listOf(rule)) }
+        override fun create(foundValues: FoundValues) = created
+    }
+
     @Test
     fun textPatternRuleSkipsMatchesItCannotConvert() {
         assertEquals(
@@ -52,18 +61,47 @@ class RuleBasedRecognitionTest {
     }
 
     @Test
-    fun fullMatchPolicyRejectsWhenAnyFieldHasNoCandidate() {
-        val found = DocumentField("found", listOf(digitsRule))
-        val missing = DocumentField("missing", listOf(FieldRule<Int> { emptyList() }))
+    fun fullMatchPolicyScoresByFieldCountAndRejectsAnyMissingField() {
+        val first = DocumentField("first", listOf(digitsRule))
+        val second = DocumentField("second", listOf(digitsRule))
 
-        assertNull(FullMatchPolicy.chooseValues(mapOf(found to listOf(FieldCandidate(1)), missing to emptyList())))
+        assertEquals(2, FullMatchPolicy.score(mapOf(first to listOf(FieldCandidate(1)), second to listOf(FieldCandidate(2)))))
+        assertNull(FullMatchPolicy.score(mapOf(first to listOf(FieldCandidate(1)), second to emptyList())))
     }
 
     @Test
-    fun documentRecognitionReturnsWhicheverRecognizerMatches() {
-        val savingsAccount = SavingsAccount("Axis Bank", "912010012345678", "1.00".toBigDecimal())
-        val recognition = DocumentRecognition(setOf(DocumentRecognizer { null }, DocumentRecognizer { savingsAccount }))
+    fun candidateResolvesOnlyWhenEveryFieldHasOneValue() {
+        val type = NumbersType(fieldCount = 1, rule = digitsRule, created = savingsAccount)
 
-        assertEquals(savingsAccount, recognition.recognize(documentOf("anything")))
+        assertEquals(savingsAccount, RuleBasedRecognizer(type).findCandidate(documentOf("7"))?.resolve())
+        assertNull(RuleBasedRecognizer(type).findCandidate(documentOf("7 8"))?.resolve())
+    }
+
+    @Test
+    fun typeWithMoreMatchedFieldsWins() {
+        val smallerType = RuleBasedRecognizer(NumbersType(fieldCount = 3, rule = digitsRule, created = savingsAccount))
+        val largerType = NumbersType(fieldCount = 4, rule = digitsRule, created = savingsAccount)
+        val recognition = DocumentRecognition(setOf(smallerType, RuleBasedRecognizer(largerType)))
+
+        assertEquals(listOf(largerType), recognition.findCandidates(documentOf("7")).map { it.documentType })
+    }
+
+    @Test
+    fun tiedTypesAreAllReturnedAsCandidates() {
+        val firstType = NumbersType(fieldCount = 3, rule = digitsRule, created = savingsAccount)
+        val secondType = NumbersType(fieldCount = 3, rule = digitsRule, created = savingsAccount)
+        val recognition = DocumentRecognition(setOf(RuleBasedRecognizer(firstType), RuleBasedRecognizer(secondType)))
+
+        assertEquals(
+            setOf(firstType, secondType),
+            recognition.findCandidates(documentOf("7")).map { it.documentType }.toSet()
+        )
+    }
+
+    @Test
+    fun noCandidatesWhenNothingMatches() {
+        val recognition = DocumentRecognition(setOf(RuleBasedRecognizer(NumbersType(1, digitsRule, savingsAccount))))
+
+        assertEquals(emptyList<DocumentCandidate>(), recognition.findCandidates(documentOf("no numbers here")))
     }
 }

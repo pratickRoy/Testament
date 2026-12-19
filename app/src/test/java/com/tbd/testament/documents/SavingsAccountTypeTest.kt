@@ -7,13 +7,14 @@ import org.junit.Test
 class SavingsAccountTypeTest {
 
     /** Lays each line of the statement out on its own row of a single page, as OCR would. */
-    private fun recognize(statementText: String): SavingsAccount? {
+    private fun findCandidate(statementText: String): DocumentCandidate? {
         val lines = statementText.lines().mapIndexed { index, line ->
             DocumentLine(line, DocumentBounds(left = 0, top = index * 30, right = 800, bottom = index * 30 + 20))
         }
-        val document = Document("statement.pdf", listOf(DocumentPage(800, 1200, lines)))
-        return RuleBasedRecognizer(SavingsAccountType).recognize(document) as SavingsAccount?
+        return RuleBasedRecognizer(SavingsAccountType).findCandidate(Document("statement.pdf", listOf(DocumentPage(800, 1200, lines))))
     }
+
+    private fun recognize(statementText: String): SavingsAccount? = findCandidate(statementText)?.resolve() as SavingsAccount?
 
     @Test
     fun recognizesStatementWithAllFieldsOnLabelledLines() {
@@ -118,15 +119,36 @@ class SavingsAccountTypeTest {
     }
 
     @Test
-    fun rejectsDocumentThatIsNotASavingsAccount() {
+    fun recognizesStatementThatNeverSaysSavings() {
         val statementText = """
             Axis Bank
-            Current Account Statement
+            Account Statement
             Account No: 912010012345678
             Closing Balance: 7,500.00
         """.trimIndent()
 
-        assertNull(recognize(statementText))
+        assertEquals(
+            SavingsAccount("Axis Bank", "912010012345678", "7500.00".toBigDecimal()),
+            recognize(statementText)
+        )
+    }
+
+    @Test
+    fun keepsEveryCandidateWhenAFieldFindsMoreThanOneValue() {
+        val statementText = """
+            Axis Bank
+            Account No: 912010012345678
+            Closing Balance: 7,500.00
+            Available Balance: 7,000.00
+        """.trimIndent()
+
+        val candidate = findCandidate(statementText)
+
+        assertEquals(
+            listOf(FieldCandidate("7500.00".toBigDecimal()), FieldCandidate("7000.00".toBigDecimal())),
+            candidate?.fieldCandidates?.get(SavingsAccountType.currentBalance)
+        )
+        assertNull(candidate?.resolve())
     }
 
     @Test

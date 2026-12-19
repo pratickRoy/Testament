@@ -10,8 +10,6 @@ private const val LABEL_TO_AMOUNT = """[ \t]*(?:\((?:in\s+)?(?:Rs\.?|INR|₹)\))
 // Groups: 1 = minus sign, 2 = digits, 3 = Cr/Dr
 private const val AMOUNT = """(-)?(\d(?:[\d,]*\d)?(?:\.\d{1,2})?)(?![\d,])(?:[ \t]*(Cr|Dr)\b)?"""
 
-private val savingsAccountPattern = Regex("""\bsavings?\b|\bSB\s*A/?c\b""", RegexOption.IGNORE_CASE)
-
 private val accountNumberPattern = Regex(
     """\b(?:account|a/c|acct)\.?\s*(?:number|no\.?|num|#)\s*[:.\-]?\s*([0-9Xx*]+(?:-[0-9Xx*]+)*)""",
     RegexOption.IGNORE_CASE,
@@ -86,8 +84,6 @@ object SavingsAccountType : DocumentType<SavingsAccount> {
     )
 
     val currentBalance = DocumentField("currentBalance", currentBalancePatterns.map { TextPatternRule(it, ::readBalance) })
-
-    override val identifyingRules = listOf(TextPatternRule(savingsAccountPattern) { it.value })
 
     override val fields = listOf(bankName, accountNumber, currentBalance)
 

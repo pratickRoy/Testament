@@ -124,6 +124,9 @@ private fun DocumentResult(documentStep: DocumentStep) {
         DocumentStep.ChooseDocument -> Unit
         is DocumentStep.DocumentUnrecognized ->
             Text(stringResource(R.string.home_document_unrecognized, documentStep.documentName), textAlign = TextAlign.Center)
+        // Choosing between candidates comes later
+        is DocumentStep.DocumentNeedsChoice ->
+            Text(stringResource(R.string.home_document_needs_choice, documentStep.documentName), textAlign = TextAlign.Center)
         is DocumentStep.DocumentRecognized -> when (val document = documentStep.document) {
             is SavingsAccount -> SavingsAccountDetails(documentStep.documentName, document)
         }

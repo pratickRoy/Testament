@@ -31,9 +31,13 @@ class DocumentViewModel @Inject constructor(
         readJob = viewModelScope.launch {
             try {
                 val document = documentReader.read(documentUri)
-                val step = documentRecognition.recognize(document)
-                    ?.let { DocumentStep.DocumentRecognized(document.name, it) }
-                    ?: DocumentStep.DocumentUnrecognized(document.name)
+                val candidates = documentRecognition.findCandidates(document)
+                val recognizedDocument = candidates.singleOrNull()?.resolve()
+                val step = when {
+                    recognizedDocument != null -> DocumentStep.DocumentRecognized(document.name, recognizedDocument)
+                    candidates.isEmpty() -> DocumentStep.DocumentUnrecognized(document.name)
+                    else -> DocumentStep.DocumentNeedsChoice(document.name, candidates)
+                }
                 mutableState.update { it.moveTo(step) }
             } catch (exception: TestamentException) {
                 mutableState.update { it.exception(exception) }

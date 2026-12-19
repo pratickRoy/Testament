@@ -3,19 +3,23 @@ package com.tbd.testament.documents
 import javax.inject.Inject
 
 /**
- * Turns a read document into a recognized one, or null. Rule-based document types are one implementation
- * (RuleBasedRecognizer); a type that needs a completely different approach can implement this directly.
+ * Says whether a document might be one document type, and how strongly. Rule-based types are one
+ * implementation (RuleBasedRecognizer); a type that needs a completely different approach can implement
+ * this directly.
  */
 fun interface DocumentRecognizer {
-    fun recognize(document: Document): RecognizedDocument?
+    fun findCandidate(document: Document): DocumentCandidate?
 }
 
-/** Tries every recognizer registered in DocumentRecognitionModule, so adding a type changes nothing here. */
+/** Asks every recognizer registered in DocumentRecognitionModule, so adding a type changes nothing here. */
 class DocumentRecognition @Inject constructor(
     private val recognizers: Set<@JvmSuppressWildcards DocumentRecognizer>,
 ) {
 
-    // Set order isn't guaranteed: once types can overlap, choosing between matching types belongs here
-    fun recognize(document: Document): RecognizedDocument? =
-        recognizers.firstNotNullOfOrNull { it.recognize(document) }
+    /** Every top-scoring candidate: none when nothing matched, more than one on a tie. */
+    fun findCandidates(document: Document): List<DocumentCandidate> {
+        val candidates = recognizers.mapNotNull { it.findCandidate(document) }
+        val topScore = candidates.maxOfOrNull { it.score } ?: return emptyList()
+        return candidates.filter { it.score == topScore }
+    }
 }

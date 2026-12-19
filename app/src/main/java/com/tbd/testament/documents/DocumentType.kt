@@ -1,10 +1,7 @@
 package com.tbd.testament.documents
 
-/** A kind of document described by rules: what identifies it, its fields, and how to build it from their values. */
+/** A kind of document described by its fields, and how to build it once each field has one value. */
 interface DocumentType<T : RecognizedDocument> {
-
-    /** Each must find something before fields are looked for, e.g. a "Savings" keyword. */
-    val identifyingRules: List<FieldRule<*>>
 
     val fields: List<DocumentField<*>>
 
@@ -26,18 +23,33 @@ class FoundValues(private val valuesByField: Map<DocumentField<*>, Any>) {
     operator fun <T : Any> get(field: DocumentField<T>): T = valuesByField.getValue(field) as T
 }
 
-/** Decides whether a field's candidates are enough to call it a match, and which value each field takes. */
-fun interface MatchPolicy {
-    fun chooseValues(candidatesByField: Map<DocumentField<*>, List<FieldCandidate<*>>>): FoundValues?
+/**
+ * A document type the document might be, with every candidate its fields found. The same idea at two
+ * levels: a field with one candidate is settled, and so is a document with one top-scoring candidate type.
+ */
+data class DocumentCandidate(
+    val documentType: DocumentType<*>,
+    val fieldCandidates: Map<DocumentField<*>, List<FieldCandidate<*>>>,
+    val score: Int,
+) {
+
+    /** The finished document when every field has exactly one candidate, otherwise null. */
+    fun resolve(): RecognizedDocument? {
+        if (fieldCandidates.values.any { it.size != 1 }) return null
+        return documentType.create(FoundValues(fieldCandidates.mapValues { (_, candidates) -> candidates.single().value }))
+    }
 }
 
-/** Every field must have a candidate; each takes its most preferred one. */
+/** Scores how well a document type's fields matched, or returns null when it isn't a match at all. */
+fun interface MatchPolicy {
+    fun score(fieldCandidates: Map<DocumentField<*>, List<FieldCandidate<*>>>): Int?
+}
+
+/** Every field must have a candidate. Types with more fields score higher, so the more specific type wins. */
 object FullMatchPolicy : MatchPolicy {
 
-    override fun chooseValues(candidatesByField: Map<DocumentField<*>, List<FieldCandidate<*>>>): FoundValues? {
-        if (candidatesByField.values.any { it.isEmpty() }) return null
-        return FoundValues(candidatesByField.mapValues { (_, candidates) -> candidates.first().value })
-    }
+    override fun score(fieldCandidates: Map<DocumentField<*>, List<FieldCandidate<*>>>): Int? =
+        fieldCandidates.size.takeIf { fieldCandidates.values.none { it.isEmpty() } }
 }
 
 class RuleBasedRecognizer(
@@ -45,9 +57,9 @@ class RuleBasedRecognizer(
     private val matchPolicy: MatchPolicy = FullMatchPolicy,
 ) : DocumentRecognizer {
 
-    override fun recognize(document: Document): RecognizedDocument? {
-        if (documentType.identifyingRules.any { it.findCandidates(document).isEmpty() }) return null
-        val candidatesByField = documentType.fields.associateWith { it.findCandidates(document) }
-        return matchPolicy.chooseValues(candidatesByField)?.let(documentType::create)
+    override fun findCandidate(document: Document): DocumentCandidate? {
+        val fieldCandidates = documentType.fields.associateWith { it.findCandidates(document) }
+        val score = matchPolicy.score(fieldCandidates) ?: return null
+        return DocumentCandidate(documentType, fieldCandidates, score)
     }
 }
