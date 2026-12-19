@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tbd.testament.TestamentException
+import com.tbd.testament.documents.recognition.TestamentDocumentRecognition
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,7 @@ import javax.inject.Inject
 @HiltViewModel
 class DocumentViewModel @Inject constructor(
     private val documentReader: DocumentReader,
+    private val documentRecognition: TestamentDocumentRecognition,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(DocumentState())
@@ -30,7 +32,14 @@ class DocumentViewModel @Inject constructor(
         readJob = viewModelScope.launch {
             try {
                 val document = documentReader.read(documentUri)
-                mutableState.update { it.moveTo(DocumentStep.DocumentRead(document)) }
+                val candidates = documentRecognition.findCandidates(document)
+                val recognizedDocument = candidates.singleOrNull()?.resolve()
+                val step = when {
+                    recognizedDocument != null -> DocumentStep.DocumentRecognized(document.name, recognizedDocument)
+                    candidates.isEmpty() -> DocumentStep.DocumentUnrecognized(document.name)
+                    else -> DocumentStep.DocumentNeedsChoice(document.name, candidates)
+                }
+                mutableState.update { it.moveTo(step) }
             } catch (exception: TestamentException) {
                 mutableState.update { it.exception(exception) }
             }
