@@ -1,5 +1,7 @@
 package com.tbd.testament.documents.recognition
 
+import com.tbd.testament.documents.recognition.rules.TextPatternRule
+
 /** Scores by the title's best candidate alone, so tests can tell the definition's own scorer was used. */
 object TitleScoreScorer : DocumentScorer {
     override fun score(fieldCandidates: List<List<FieldCandidate<*>>>): Double? = fieldCandidates.first().firstOrNull()?.score

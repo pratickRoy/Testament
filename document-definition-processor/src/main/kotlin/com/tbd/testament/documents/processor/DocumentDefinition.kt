@@ -14,8 +14,8 @@ class DocumentDefinition(
     val packageName: String = definitionClassName.packageName
     val documentClassName = ClassName(packageName, documentName)
     val candidateClassName = ClassName(packageName, "${documentName}Candidate")
-    val finderClassName = ClassName(packageName, "${documentName}CandidateFinder")
-    val finderModuleClassName = ClassName(packageName, "${documentName}CandidateFinderModule")
+    val schemaClassName = ClassName(packageName, "${documentName}Schema")
+    val schemaModuleClassName = ClassName(packageName, "${documentName}SchemaModule")
 
     /** Every field, nested ones included, in declaration order. */
     val leafFields: List<LeafField> = members.flatMap { it.leafFields() }
@@ -46,8 +46,8 @@ class LeafField(
     val propertyPath: List<String>,
 ) : DefinitionMember {
 
-    /** A local variable name unique within the document, e.g. `accountNumber`. */
-    val variableName = propertyPath.first() + propertyPath.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercase) }
+    /** e.g. `account.number` */
+    val path = propertyPath.joinToString(".")
 
     override fun leafFields() = listOf(this)
 }

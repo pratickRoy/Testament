@@ -5,11 +5,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Checks the classes the processor generated from ExampleRecordDocument. */
+/** Checks the classes the processor generated from ExampleRecordDocument, run through the rule finder. */
 class GeneratedDocumentDefinitionTest {
 
-    private fun findCandidate(vararg lines: String) =
-        runBlocking { ExampleRecordCandidateFinder(FieldRuleContext()).find(documentOfLines(*lines)) }
+    private fun findCandidate(vararg lines: String): ExampleRecordCandidate? {
+        val candidates = runBlocking { RuleCandidateFinder(setOf(ExampleRecordSchema), FieldRuleContext()).find(documentOfLines(*lines)) }
+        return candidates.singleOrNull() as ExampleRecordCandidate?
+    }
+
+    @Test
+    fun schemaListsEveryFieldWithItsPathInDeclarationOrder() {
+        assertEquals(listOf("title", "holder.name", "holder.address.pinCode"), ExampleRecordSchema.fields.map { it.path })
+        assertEquals(ExampleRecordDocument.Holder.Address.pinCode, ExampleRecordSchema.fields.last().field)
+    }
 
     @Test
     fun resolvesIntoNestedDocumentClasses() {

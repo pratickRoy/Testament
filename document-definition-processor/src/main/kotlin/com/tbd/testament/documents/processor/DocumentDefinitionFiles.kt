@@ -17,7 +17,7 @@ import com.squareup.kotlinpoet.TypeSpec
 /** Writes the four generated files for one definition. */
 class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
 
-    fun all(): List<FileSpec> = listOf(documentFile(), candidateFile(), finderFile(), finderModuleFile())
+    fun all(): List<FileSpec> = listOf(documentFile(), candidateFile(), schemaFile(), schemaModuleFile())
 
     // SavingsAccount(bankName: String, account: Account) with nested Account(number: String, ...)
     private fun documentFile(): FileSpec {
@@ -39,7 +39,7 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
             .addSuperinterface(RecognitionNames.testamentDocumentCandidate)
             .addProperty(
                 PropertySpec.builder("fieldCandidates", fieldCandidatesType, KModifier.OVERRIDE)
-                    .getter(FunSpec.getterBuilder().addStatement("return listOf(%L)", leafAccessList()).build())
+                    .getter(FunSpec.getterBuilder().addStatement("return listOf(%L)", definition.leafFields.joinToString { it.path }).build())
                     .build()
             )
             .addFunction(
@@ -47,69 +47,72 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
                     .addModifiers(KModifier.OVERRIDE)
                     .returns(definition.documentClassName.copy(nullable = true))
                     .addStatement("if (fieldCandidates.any { it.size != 1 }) return null")
-                    .addStatement("return %L", construction(definition.documentClassName, definition.members) { "${it.propertyPath.joinToString(".")}.single().value" })
+                    .addStatement(
+                        "return %L",
+                        construction(definition.documentClassName, definition.members) { CodeBlock.of("%L.single().value", it.path) },
+                    )
                     .build()
             )
             .build()
         return fileOf(definition.candidateClassName, candidateClass)
     }
 
-    private fun finderFile(): FileSpec {
-        val find = FunSpec.builder("find")
-            .addModifiers(KModifier.OVERRIDE, KModifier.SUSPEND)
-            .addParameter("document", RecognitionNames.document)
-            .returns(definition.candidateClassName.copy(nullable = true))
+    // SavingsAccountSchema: the fields with their paths, the scorer, and how to build the candidate
+    private fun schemaFile(): FileSpec {
+        val schemaFields = CodeBlock.builder().add("listOf(\n⇥")
         definition.leafFields.forEach { leafField ->
-            find.addStatement(
-                "val %N = %T.%N.findCandidates(document, fieldRuleContext)",
-                leafField.variableName, leafField.ownerClassName, leafField.propertyName,
-            )
+            schemaFields.add("%T(%S, %L),\n", RecognitionNames.schemaField, leafField.path, definitionFieldReference(leafField))
         }
-        val leafVariables = definition.leafFields.joinToString { it.variableName }
-        find.addStatement("val score = %T.score(listOf(%L)) ?: return null", definition.scorerClassName, leafVariables)
-        find.addStatement(
-            "return %L",
-            construction(definition.candidateClassName, definition.members, extraArguments = "score = score") { it.variableName },
-        )
+        schemaFields.add("⇤)")
 
-        val finderClass = TypeSpec.classBuilder(definition.finderClassName)
-            .addKdoc("Finds a [%T] candidate in a document. Generated from [%T].", definition.documentClassName, definition.definitionClassName)
-            .addSuperinterface(RecognitionNames.testamentDocumentCandidateFinder)
-            .primaryConstructor(
-                FunSpec.constructorBuilder()
-                    .addAnnotation(RecognitionNames.inject)
-                    .addParameter("fieldRuleContext", RecognitionNames.fieldRuleContext)
+        val schemaObject = TypeSpec.objectBuilder(definition.schemaClassName)
+            .addKdoc("What finders need to know about [%T]. Generated from [%T].", definition.documentClassName, definition.definitionClassName)
+            .addSuperinterface(RecognitionNames.testamentDocumentSchema.parameterizedBy(definition.candidateClassName))
+            .addProperty(
+                PropertySpec.builder("fields", LIST.parameterizedBy(RecognitionNames.schemaField), KModifier.OVERRIDE)
+                    .initializer(schemaFields.build())
                     .build()
             )
             .addProperty(
-                PropertySpec.builder("fieldRuleContext", RecognitionNames.fieldRuleContext, KModifier.PRIVATE)
-                    .initializer("fieldRuleContext")
+                PropertySpec.builder("scorer", RecognitionNames.documentScorer, KModifier.OVERRIDE)
+                    .initializer("%T", definition.scorerClassName)
                     .build()
             )
-            .addFunction(find.build())
+            .addFunction(
+                FunSpec.builder("candidateOf")
+                    .addModifiers(KModifier.OVERRIDE)
+                    .addParameter("foundCandidates", RecognitionNames.foundCandidates)
+                    .addParameter("score", DOUBLE)
+                    .returns(definition.candidateClassName)
+                    .addStatement(
+                        "return %L",
+                        construction(definition.candidateClassName, definition.members, extraArguments = "score = score") { leafField ->
+                            CodeBlock.of("foundCandidates[%L]", definitionFieldReference(leafField))
+                        },
+                    )
+                    .build()
+            )
             .build()
-        return fileOf(definition.finderClassName, finderClass)
+        return fileOf(definition.schemaClassName, schemaObject)
     }
 
-    // Registers the finder with TestamentDocumentRecognition
-    private fun finderModuleFile(): FileSpec {
-        val moduleClass = TypeSpec.classBuilder(definition.finderModuleClassName)
-            .addModifiers(KModifier.ABSTRACT)
+    // Registers the schema with every finder
+    private fun schemaModuleFile(): FileSpec {
+        val moduleObject = TypeSpec.objectBuilder(definition.schemaModuleClassName)
             .addAnnotation(RecognitionNames.module)
             .addAnnotation(
                 AnnotationSpec.builder(RecognitionNames.installIn).addMember("%T::class", RecognitionNames.singletonComponent).build()
             )
             .addFunction(
-                FunSpec.builder("bind${definition.finderClassName.simpleName}")
-                    .addModifiers(KModifier.ABSTRACT)
-                    .addAnnotation(RecognitionNames.binds)
+                FunSpec.builder("provide${definition.schemaClassName.simpleName}")
+                    .addAnnotation(RecognitionNames.provides)
                     .addAnnotation(RecognitionNames.intoSet)
-                    .addParameter("finder", definition.finderClassName)
-                    .returns(RecognitionNames.testamentDocumentCandidateFinder)
+                    .returns(RecognitionNames.testamentDocumentSchema.parameterizedBy(STAR))
+                    .addStatement("return %T", definition.schemaClassName)
                     .build()
             )
             .build()
-        return fileOf(definition.finderModuleClassName, moduleClass)
+        return fileOf(definition.schemaModuleClassName, moduleObject)
     }
 
     /**
@@ -143,7 +146,7 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
         className: ClassName,
         members: List<DefinitionMember>,
         extraArguments: String? = null,
-        leafValue: (LeafField) -> String,
+        leafValue: (LeafField) -> CodeBlock,
     ): CodeBlock {
         val code = CodeBlock.builder().add("%T(\n⇥", className)
         members.forEach { member ->
@@ -160,8 +163,8 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
         return code.add("⇤)").build()
     }
 
-    /** `bankName, account.number, account.currentBalance` */
-    private fun leafAccessList() = definition.leafFields.joinToString { it.propertyPath.joinToString(".") }
+    /** `SavingsAccountDocument.Account.number` */
+    private fun definitionFieldReference(leafField: LeafField) = CodeBlock.of("%T.%N", leafField.ownerClassName, leafField.propertyName)
 
     private fun candidateListOf(valueType: TypeName) = LIST.parameterizedBy(RecognitionNames.fieldCandidate.parameterizedBy(valueType))
 

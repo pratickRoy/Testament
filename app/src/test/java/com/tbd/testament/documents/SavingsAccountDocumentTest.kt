@@ -2,6 +2,7 @@ package com.tbd.testament.documents
 
 import com.tbd.testament.documents.recognition.FieldCandidate
 import com.tbd.testament.documents.recognition.FieldRuleContext
+import com.tbd.testament.documents.recognition.RuleCandidateFinder
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -15,7 +16,8 @@ class SavingsAccountDocumentTest {
             DocumentLine(line, DocumentBounds(left = 0, top = index * 30, right = 800, bottom = index * 30 + 20))
         }
         val document = Document("statement.pdf", listOf(DocumentPage(800, 1200, lines)))
-        return runBlocking { SavingsAccountCandidateFinder(FieldRuleContext()).find(document) }
+        val candidates = runBlocking { RuleCandidateFinder(setOf(SavingsAccountSchema), FieldRuleContext()).find(document) }
+        return candidates.singleOrNull() as SavingsAccountCandidate?
     }
 
     private fun recognize(statementText: String): SavingsAccount? = findCandidate(statementText)?.resolve()

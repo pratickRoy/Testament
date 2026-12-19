@@ -16,7 +16,7 @@ import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
 import com.squareup.kotlinpoet.ksp.writeTo
 
-/** Generates the document class, candidate class, finder and Hilt module for each @TestamentDocumentDefinition object. */
+/** Generates the document class, candidate class, schema and Hilt module for each @TestamentDocumentDefinition object. */
 class TestamentDocumentDefinitionProcessor(
     private val codeGenerator: CodeGenerator,
     private val logger: KSPLogger,

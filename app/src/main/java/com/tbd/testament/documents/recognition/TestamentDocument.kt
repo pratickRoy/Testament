@@ -17,7 +17,9 @@ interface TestamentDocumentCandidate {
     fun resolve(): TestamentDocument?
 }
 
-/** Says whether a document might be one document type. Generated per definition and registered with Hilt. */
+/** One way of finding candidates in a document, e.g. with rules. Recognition tries each in turn. */
 interface TestamentDocumentCandidateFinder {
-    suspend fun find(document: Document): TestamentDocumentCandidate?
+
+    /** Every document type the document might be; empty when none matched. */
+    suspend fun find(document: Document): List<TestamentDocumentCandidate>
 }
