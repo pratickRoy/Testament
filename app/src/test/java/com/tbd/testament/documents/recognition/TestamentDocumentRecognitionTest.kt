@@ -1,0 +1,63 @@
+package com.tbd.testament.documents.recognition
+
+import com.tbd.testament.documents.Document
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class TestamentDocumentRecognitionTest {
+
+    private class FixedScoreCandidate(override val score: Double) : TestamentDocumentCandidate {
+        override val fieldCandidates = emptyList<List<FieldCandidate<*>>>()
+        override fun resolve(): TestamentDocument? = null
+    }
+
+    /** A finder that always finds the given candidates and counts how often it was asked. */
+    private class FixedFinder(vararg candidates: TestamentDocumentCandidate) : TestamentDocumentCandidateFinder {
+        private val candidates = candidates.toList()
+        var timesAsked = 0
+
+        override suspend fun find(document: Document): List<TestamentDocumentCandidate> {
+            timesAsked++
+            return candidates
+        }
+    }
+
+    private fun recognize(vararg finders: TestamentDocumentCandidateFinder) = runBlocking {
+        TestamentDocumentRecognition(finders.toList()).findCandidates(documentOfLines("anything"))
+    }
+
+    @Test
+    fun keepsOnlyTheTopScoringCandidate() {
+        val stronger = FixedScoreCandidate(2.7)
+
+        assertEquals(listOf(stronger), recognize(FixedFinder(FixedScoreCandidate(1.2), stronger)))
+    }
+
+    @Test
+    fun keepsEveryCandidateTiedForTheTopScore() {
+        val first = FixedScoreCandidate(3.0)
+        val second = FixedScoreCandidate(3.0)
+
+        assertEquals(listOf(first, second), recognize(FixedFinder(first, second, FixedScoreCandidate(1.0))))
+    }
+
+    @Test
+    fun movesToTheNextFinderOnlyWhenEarlierOnesFindNothing() {
+        val fromSecondFinder = FixedScoreCandidate(1.0)
+        val thirdFinder = FixedFinder(FixedScoreCandidate(5.0))
+
+        assertEquals(listOf(fromSecondFinder), recognize(FixedFinder(), FixedFinder(fromSecondFinder), thirdFinder))
+        assertEquals(0, thirdFinder.timesAsked)
+    }
+
+    @Test
+    fun findsNothingWhenNoFinderMatches() {
+        assertEquals(emptyList<TestamentDocumentCandidate>(), recognize(FixedFinder(), FixedFinder()))
+    }
+
+    @Test
+    fun findsNothingWithNoFinders() {
+        assertEquals(emptyList<TestamentDocumentCandidate>(), recognize())
+    }
+}
