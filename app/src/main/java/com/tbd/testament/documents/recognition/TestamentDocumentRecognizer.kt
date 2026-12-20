@@ -4,10 +4,10 @@ import com.tbd.testament.documents.Document
 import javax.inject.Inject
 
 /**
- * Turns a document into the document types it might be. Tries each finder in the order set in
+ * Recognizes which document types a document might be. Tries each finder in the order set in
  * DocumentRecognitionModule; a later finder only runs when every earlier one found nothing.
  */
-class TestamentDocumentRecognition @Inject constructor(
+class TestamentDocumentRecognizer @Inject constructor(
     private val finders: List<@JvmSuppressWildcards TestamentDocumentCandidateFinder>,
 ) {
 

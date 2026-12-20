@@ -5,7 +5,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class TestamentDocumentRecognitionTest {
+class TestamentDocumentRecognizerTest {
 
     private class FixedScoreCandidate(override val score: Double) : TestamentDocumentCandidate {
         override val fieldCandidates = emptyList<List<FieldCandidate<*>>>()
@@ -24,7 +24,7 @@ class TestamentDocumentRecognitionTest {
     }
 
     private fun recognize(vararg finders: TestamentDocumentCandidateFinder) = runBlocking {
-        TestamentDocumentRecognition(finders.toList()).findCandidates(documentOfLines("anything"))
+        TestamentDocumentRecognizer(finders.toList()).findCandidates(documentOfLines("anything"))
     }
 
     @Test

@@ -11,7 +11,7 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 object DocumentRecognitionModule {
 
-    /** Finders in the order recognition tries them; a later one only runs when every earlier one found nothing. */
+    /** Finders in the order the recognizer tries them; a later one only runs when every earlier one found nothing. */
     @Provides
     fun provideDocumentCandidateFinders(ruleCandidateFinder: RuleCandidateFinder): List<TestamentDocumentCandidateFinder> =
         listOf(ruleCandidateFinder)
