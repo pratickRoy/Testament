@@ -8,10 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -25,7 +22,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -34,12 +30,14 @@ import com.tbd.testament.R
 import com.tbd.testament.authentication.AuthenticationStep
 import com.tbd.testament.authentication.AuthenticationViewModel
 import com.tbd.testament.documents.DocumentStep
-import com.tbd.testament.documents.Document
 import com.tbd.testament.documents.DocumentViewModel
+import com.tbd.testament.documents.SavingsAccount
+import java.text.NumberFormat
+import java.util.Locale
 
 private val DOCUMENT_MIME_TYPES = arrayOf("application/pdf", "image/*")
 
-/** Connects the home destination to session state, the sign-out action, and document reading. */
+/** Connects the home destination to session state, the sign-out action, and document recognition. */
 @Composable
 fun HomeRoute(
     authenticationViewModel: AuthenticationViewModel,
@@ -108,7 +106,7 @@ fun HomeScreen(
             }
             documentErrorMessage != null ->
                 Text(documentErrorMessage, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-            documentStep is DocumentStep.DocumentRead -> DocumentTextPreview(documentStep.document)
+            else -> DocumentResult(documentStep)
         }
         Spacer(modifier = Modifier.height(24.dp))
         OutlinedButton(onClick = onSignOut, enabled = !isSigningOut) {
@@ -120,19 +118,45 @@ fun HomeScreen(
     }
 }
 
-/** Shows the raw text read from a document, so we can see what recognition rules will have to work with. */
 @Composable
-private fun DocumentTextPreview(document: Document) {
+private fun DocumentResult(documentStep: DocumentStep) {
+    when (documentStep) {
+        DocumentStep.ChooseDocument -> Unit
+        is DocumentStep.DocumentUnrecognized ->
+            Text(stringResource(R.string.home_document_unrecognized, documentStep.documentName), textAlign = TextAlign.Center)
+        // Choosing between candidates comes later
+        is DocumentStep.DocumentNeedsChoice ->
+            Text(stringResource(R.string.home_document_needs_choice, documentStep.documentName), textAlign = TextAlign.Center)
+        is DocumentStep.DocumentRecognized -> when (val document = documentStep.document) {
+            is SavingsAccount -> SavingsAccountDetails(documentStep.documentName, document)
+            // Every generated document type gets its own details card here
+            else -> Text(stringResource(R.string.home_document_unrecognized, documentStep.documentName), textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun SavingsAccountDetails(documentName: String, savingsAccount: SavingsAccount) {
+    val balanceFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"))
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(document.name, style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = document.text,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())
+            Text(stringResource(R.string.savings_account_title), style = MaterialTheme.typography.titleMedium)
+            Text(documentName, style = MaterialTheme.typography.bodySmall)
+            Spacer(modifier = Modifier.height(12.dp))
+            DocumentField(stringResource(R.string.savings_account_bank_name), savingsAccount.bankName)
+            DocumentField(stringResource(R.string.savings_account_account_number), savingsAccount.account.number)
+            DocumentField(
+                stringResource(R.string.savings_account_current_balance),
+                balanceFormat.format(savingsAccount.account.currentBalance)
             )
         }
+    }
+}
+
+@Composable
+private fun DocumentField(label: String, value: String) {
+    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium)
+        Text(value, style = MaterialTheme.typography.bodyLarge)
     }
 }
