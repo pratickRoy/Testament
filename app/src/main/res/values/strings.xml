@@ -12,9 +12,17 @@
     <string name="home_sign_out">Sign out</string>
     <string name="home_upload_document">Upload document</string>
     <string name="home_reading_document">Reading document…</string>
+    <string name="home_document_needs_choice">%1$s could be more than one thing. Choosing between them isn\'t supported yet.</string>
+    <string name="home_document_unrecognized">%1$s doesn\'t match a supported document yet.</string>
     <string name="authentication_email_sent_title">Check your email</string>
     <string name="authentication_email_sent_body">We sent a sign-in link to %1$s. Open it on this device to continue.</string>
     <string name="authentication_change_email">Use a different email</string>
+
+    <!-- Documents -->
+    <string name="savings_account_title">Savings account</string>
+    <string name="savings_account_bank_name">Bank</string>
+    <string name="savings_account_account_number">Account number</string>
+    <string name="savings_account_current_balance">Current balance</string>
 
     <!-- Generic errors -->
     <string name="error_base_bad_request">Something doesn\'t look right. Please check what you entered and try again.</string>
