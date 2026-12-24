@@ -23,7 +23,7 @@ android {
         versionCode = productionVersionCode.orNull?.toInt() ?: 1
         versionName = "1.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.tbd.testament.HiltTestRunner"
     }
 
     signingConfigs {
@@ -53,6 +53,10 @@ android {
     buildFeatures {
         compose = true
     }
+    sourceSets {
+        // Golden documents hold real personal data, so they live in a Git-ignored folder and only reach the test APK
+        getByName("androidTest").assets.srcDir(rootProject.file("golden-documents"))
+    }
 }
 
 dependencies {
@@ -80,6 +84,9 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.hilt.android.testing)
+    androidTestImplementation(libs.snakeyaml)
+    kspAndroidTest(libs.hilt.compiler)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
