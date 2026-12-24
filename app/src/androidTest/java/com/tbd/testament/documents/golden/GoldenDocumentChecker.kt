@@ -7,7 +7,18 @@ import java.math.BigDecimal
  * One thing a golden document must get right, named without personal data so the baseline can be committed,
  * e.g. `bankName / wrong value 1`. [detail] may hold the document's values.
  */
-data class GoldenDocumentCheck(val name: String, val passed: Boolean, val detail: String)
+data class GoldenDocumentCheck(val kind: GoldenCheckKind, val name: String, val passed: Boolean, val detail: String)
+
+enum class GoldenCheckKind {
+    /** The app found exactly the golden document type. */
+    DocumentType,
+
+    /** A field found exactly its golden value, so the app resolves it without asking. */
+    FieldValue,
+
+    /** A field didn't find a value QA marked as wrong. */
+    WrongValue,
+}
 
 /** Compares what the app recognized in a golden document with its answers, one check per thing to get right. */
 class GoldenDocumentChecker {
@@ -23,6 +34,7 @@ class GoldenDocumentChecker {
         val foundTypeNames = candidates.map { it.documentType.simpleName }
         val expectedTypeNames = listOfNotNull(expectedTypeName)
         return GoldenDocumentCheck(
+            GoldenCheckKind.DocumentType,
             "documentType",
             passed = foundTypeNames == expectedTypeNames,
             detail = "expected $expectedTypeNames, found $foundTypeNames",
@@ -47,18 +59,19 @@ class GoldenDocumentChecker {
 
     /** Exactly the right value, so the app resolves it without asking; nothing when it isn't on the document. */
     private fun checkValue(checkName: String, expectedValue: String?, foundValues: List<Any>?, notFoundDetail: String): GoldenDocumentCheck {
-        if (foundValues == null) return GoldenDocumentCheck(checkName, passed = false, detail = notFoundDetail)
+        if (foundValues == null) return GoldenDocumentCheck(GoldenCheckKind.FieldValue, checkName, passed = false, detail = notFoundDetail)
         val passed = when (expectedValue) {
             null -> foundValues.isEmpty()
             else -> foundValues.size == 1 && isSameValue(foundValues.single(), expectedValue)
         }
-        return GoldenDocumentCheck(checkName, passed, detail = "expected ${expectedValue ?: "nothing"}, found $foundValues")
+        return GoldenDocumentCheck(GoldenCheckKind.FieldValue, checkName, passed, detail = "expected ${expectedValue ?: "nothing"}, found $foundValues")
     }
 
     /** The wrong value isn't among the values found. */
     private fun checkWrongValue(checkName: String, wrongValue: String, foundValues: List<Any>?, notFoundDetail: String): GoldenDocumentCheck {
-        if (foundValues == null) return GoldenDocumentCheck(checkName, passed = false, detail = notFoundDetail)
+        if (foundValues == null) return GoldenDocumentCheck(GoldenCheckKind.WrongValue, checkName, passed = false, detail = notFoundDetail)
         return GoldenDocumentCheck(
+            GoldenCheckKind.WrongValue,
             checkName,
             passed = foundValues.none { isSameValue(it, wrongValue) },
             detail = "must not find $wrongValue, found $foundValues",

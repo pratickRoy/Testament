@@ -26,10 +26,11 @@ private const val BASELINE_FILE = "golden-document-baseline.yaml"
 private const val LOG_TAG = "GoldenDocumentTest"
 
 /**
- * Reads every golden document end to end, the same way the app does, and checks it against its answers.
+ * Reads every golden document end to end, the same way the app does, and checks the result against its answers:
+ * the document type, each field's exact value, and that no field finds a value QA marked as wrong.
  *
  * Put each `<case>.pdf` (or image) with its `<case>.answers.json` in the Git-ignored `golden-documents/`
- * folder; until the test cases are downloaded from Firebase, that's by hand. With the folder empty the test is
+ * folder; until the test cases are downloaded from Firebase, that's by hand. With the folder empty every test is
  * skipped, not passed. Only cases in the baseline are guarded; see golden-document-baseline.yaml.
  */
 @HiltAndroidTest
@@ -48,30 +49,45 @@ class GoldenDocumentTest {
 
     private val testAssets = InstrumentationRegistry.getInstrumentation().context.assets
     private val contentResolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
-    private val checker = GoldenDocumentChecker()
 
     @Before
     fun injectDependencies() = hiltRule.inject()
 
     @Test
-    fun everyGuardedGoldenDocumentKeepsItsBaseline() {
-        val assetNames = testAssets.list("").orEmpty().toList()
-        val caseNames = assetNames.filter { it.endsWith(ANSWERS_SUFFIX) }.map { it.removeSuffix(ANSWERS_SUFFIX) }.sorted()
-        assumeTrue("No golden documents in golden-documents/", caseNames.isNotEmpty())
+    fun recognizesEachDocumentAsItsGoldenType() = assertGuardedCasesKeepBaseline(GoldenCheckKind.DocumentType)
+
+    @Test
+    fun findsExactlyTheGoldenValueForEachField() = assertGuardedCasesKeepBaseline(GoldenCheckKind.FieldValue)
+
+    @Test
+    fun neverFindsAValueMarkedWrong() = assertGuardedCasesKeepBaseline(GoldenCheckKind.WrongValue)
+
+    /**
+     * Fails when a guarded case has a failing check of [kind] that its baseline doesn't list (a regression), or a
+     * listed one that now passes. Cases the baseline doesn't list yet are only reported.
+     */
+    private fun assertGuardedCasesKeepBaseline(kind: GoldenCheckKind) {
+        val checksByCase = checksByCase()
+        assumeTrue("No golden documents in golden-documents/", checksByCase.isNotEmpty())
 
         val knownFailuresByCase = readBaseline()
-        val results = caseNames.map { caseName ->
-            GoldenCaseResult(caseName, checkCase(caseName, assetNames), knownFailuresByCase[caseName])
-        }
+        val results = checksByCase.map { (caseName, checks) -> GoldenCaseResult(caseName, checks, kind, knownFailuresByCase[caseName]) }
         val report = results.joinToString("\n") { reportOf(it) }
-        Log.i(LOG_TAG, report)
+        Log.i(LOG_TAG, "$kind checks\n$report")
         assertTrue(report, results.none { it.isGuarded && (it.newFailures.isNotEmpty() || it.fixedFailures.isNotEmpty()) })
+    }
+
+    /** Every case's checks. Reading a document takes seconds, so each one is read once and shared by every test. */
+    private fun checksByCase(): Map<String, List<GoldenDocumentCheck>> = sharedChecksByCase ?: run {
+        val assetNames = testAssets.list("").orEmpty().toList()
+        val caseNames = assetNames.filter { it.endsWith(ANSWERS_SUFFIX) }.map { it.removeSuffix(ANSWERS_SUFFIX) }.sorted()
+        caseNames.associateWith { caseName -> checkCase(caseName, assetNames) }.also { sharedChecksByCase = it }
     }
 
     private fun checkCase(caseName: String, assetNames: List<String>): List<GoldenDocumentCheck> {
         val answers = GoldenDocumentAnswers.fromJson(testAssets.open("$caseName$ANSWERS_SUFFIX").bufferedReader().use { it.readText() })
         val documentAssetName = assetNames.single { it.startsWith("$caseName.") && !it.endsWith(ANSWERS_SUFFIX) }
-        return checker.check(answers, recognize(documentAssetName))
+        return GoldenDocumentChecker().check(answers, recognize(documentAssetName))
     }
 
     /** Each guarded case's known failures; a case written as `case:` or `case: []` has none. */
@@ -81,7 +97,7 @@ class GoldenDocumentTest {
     }
 
     private fun reportOf(result: GoldenCaseResult): String = buildString {
-        val checks = result.checks
+        val checks = result.checksOfKind
         appendLine("${result.caseName}: ${checks.count { it.passed }} of ${checks.size} checks pass")
         checks.forEach { check ->
             val status = when {
@@ -118,16 +134,29 @@ class GoldenDocumentTest {
             contentResolver.delete(documentUri, null, null)
         }
     }
+
+    private companion object {
+        // JUnit makes a new instance per test, so the shared results live here
+        var sharedChecksByCase: Map<String, List<GoldenDocumentCheck>>? = null
+    }
 }
 
-/** One case's checks against its baseline entry; [knownFailures] is null for a case the baseline doesn't guard yet. */
-private data class GoldenCaseResult(val caseName: String, val checks: List<GoldenDocumentCheck>, val knownFailures: Set<String>?) {
-
+/**
+ * One case's checks of one kind against its baseline entry; [knownFailures] is null for a case the baseline
+ * doesn't guard yet.
+ */
+private data class GoldenCaseResult(
+    val caseName: String,
+    val checks: List<GoldenDocumentCheck>,
+    val kind: GoldenCheckKind,
+    val knownFailures: Set<String>?,
+) {
     val isGuarded get() = knownFailures != null
-    val newFailures get() = checks.filter { !it.passed && it.name !in knownFailures.orEmpty() }
-    val fixedFailures get() = checks.filter { it.passed && it.name in knownFailures.orEmpty() }
+    val checksOfKind get() = checks.filter { it.kind == kind }
+    val newFailures get() = checksOfKind.filter { !it.passed && it.name !in knownFailures.orEmpty() }
+    val fixedFailures get() = checksOfKind.filter { it.passed && it.name in knownFailures.orEmpty() }
 
-    /** The baseline entry that accepts this case as it is today. */
+    /** The whole baseline entry, every kind included, that accepts this case as it is today. */
     fun baselineEntry(): String {
         val failingNames = checks.filterNot { it.passed }.map { it.name }
         return if (failingNames.isEmpty()) "$caseName: []" else "$caseName:\n" + failingNames.joinToString("\n") { "  - $it" }
