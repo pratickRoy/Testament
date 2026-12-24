@@ -1,0 +1,12 @@
+# Golden document checks that fail today. GoldenDocumentTest fails on any other failing check, and on a line
+# here that now passes, so the PR that fixes a check removes its line.
+# Each line: <case> / documentType, <case> / <field path>, or <case> / <field path> / wrong value <n>
+
+# The closing balance is in a summary table, labels on one row and amounts on the row below, so the text rules
+# find no balance and the statement isn't recognized. Needs a layout rule.
+idfc-first-savings-2026-12 / documentType
+idfc-first-savings-2026-12 / bankName
+idfc-first-savings-2026-12 / account.number
+idfc-first-savings-2026-12 / account.currentBalance
+# A transaction's IFSC code also gives Canara Bank as a bank name
+idfc-first-savings-2026-12 / bankName / wrong value 1

@@ -10,6 +10,9 @@
 local.properties
 __pycache__/
 
+# Golden documents: real PDFs and their answers, never committed
+/golden-documents/
+
 # Firebase CLI
 firebase/.firebase/
 firebase-debug.log
