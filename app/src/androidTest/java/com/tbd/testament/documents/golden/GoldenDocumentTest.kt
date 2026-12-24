@@ -28,7 +28,9 @@ private const val LOG_TAG = "GoldenDocumentTest"
  * Reads every golden document end to end, the same way the app does, and checks it against its answers.
  *
  * Put each `<case>.pdf` (or image) with its `<case>.answers.json` in the Git-ignored `golden-documents/`
- * folder. Fails on a failing check that isn't in the known failures, and on a known failure that now passes.
+ * folder; until the test cases are downloaded from Firebase, that's by hand. With the folder empty the test is
+ * skipped, not passed. Fails on a failing check that isn't in the known failures, and on a known failure that
+ * now passes.
  */
 @HiltAndroidTest
 // The documents reach DocumentReader through MediaStore's Downloads collection, added in Android 10

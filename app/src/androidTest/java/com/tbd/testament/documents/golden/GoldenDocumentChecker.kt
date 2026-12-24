@@ -13,37 +13,63 @@ data class GoldenDocumentCheck(val name: String, val passed: Boolean, val detail
 class GoldenDocumentChecker {
 
     fun check(caseName: String, answers: GoldenDocumentAnswers, candidates: List<TestamentDocumentCandidate>): List<GoldenDocumentCheck> {
+        val candidate = candidates.find { it.documentType.simpleName == answers.documentTypeName }
+        val fieldChecks = answers.fieldAnswersByPath.flatMap { (path, answer) ->
+            checkField("$caseName / $path", path, answer, candidate, answers.documentTypeName)
+        }
+        return listOf(checkDocumentType(caseName, answers.documentTypeName, candidates)) + fieldChecks
+    }
+
+    /** The app found exactly the expected type, or nothing when the document matches no type. */
+    private fun checkDocumentType(
+        caseName: String,
+        expectedTypeName: String?,
+        candidates: List<TestamentDocumentCandidate>,
+    ): GoldenDocumentCheck {
         val foundTypeNames = candidates.map { it.documentType.simpleName }
-        val expectedTypeNames = listOfNotNull(answers.documentTypeName)
-        val documentTypeCheck = GoldenDocumentCheck(
+        val expectedTypeNames = listOfNotNull(expectedTypeName)
+        return GoldenDocumentCheck(
             "$caseName / documentType",
             passed = foundTypeNames == expectedTypeNames,
             detail = "expected $expectedTypeNames, found $foundTypeNames",
         )
-        val candidate = candidates.find { it.documentType.simpleName == answers.documentTypeName }
-        val fieldChecks = answers.fieldAnswersByPath.flatMap { (path, answer) ->
-            // Without the expected type's candidate, nothing was found for any of its fields
-            val foundValues = candidate?.fieldCandidatesByPath?.get(path)?.map { it.value }
-            val notFoundDetail = if (candidate == null) "not recognized as ${answers.documentTypeName}" else "no field $path"
-            val valueCheck = GoldenDocumentCheck(
-                "$caseName / $path",
-                passed = foundValues != null && when (answer.value) {
-                    null -> foundValues.isEmpty()
-                    // One value, so the app resolves it without asking
-                    else -> foundValues.size == 1 && isSameValue(foundValues.single(), answer.value)
-                },
-                detail = if (foundValues == null) notFoundDetail else "expected ${answer.value ?: "nothing"}, found $foundValues",
-            )
-            val wrongValueChecks = answer.wrongValues.mapIndexed { index, wrongValue ->
-                GoldenDocumentCheck(
-                    "$caseName / $path / wrong value ${index + 1}",
-                    passed = foundValues != null && foundValues.none { isSameValue(it, wrongValue) },
-                    detail = if (foundValues == null) notFoundDetail else "must not find $wrongValue, found $foundValues",
-                )
-            }
-            listOf(valueCheck) + wrongValueChecks
+    }
+
+    /** The field's value check, then one check per wrong value. */
+    private fun checkField(
+        checkName: String,
+        path: String,
+        answer: GoldenFieldAnswer,
+        candidate: TestamentDocumentCandidate?,
+        expectedTypeName: String?,
+    ): List<GoldenDocumentCheck> {
+        // Without the expected type's candidate, nothing was found for any of its fields
+        val foundValues = candidate?.fieldCandidatesByPath?.get(path)?.map { it.value }
+        val notFoundDetail = if (candidate == null) "not recognized as $expectedTypeName" else "no field $path"
+        val wrongValueChecks = answer.wrongValues.mapIndexed { index, wrongValue ->
+            checkWrongValue("$checkName / wrong value ${index + 1}", wrongValue, foundValues, notFoundDetail)
         }
-        return listOf(documentTypeCheck) + fieldChecks
+        return listOf(checkValue(checkName, answer.value, foundValues, notFoundDetail)) + wrongValueChecks
+    }
+
+    /** Exactly the right value, so the app resolves it without asking; nothing when it isn't on the document. */
+    private fun checkValue(checkName: String, expectedValue: String?, foundValues: List<Any>?, notFoundDetail: String): GoldenDocumentCheck {
+        if (foundValues == null) return GoldenDocumentCheck(checkName, passed = false, detail = notFoundDetail)
+        val passed = when (expectedValue) {
+            null -> foundValues.isEmpty()
+            else -> foundValues.size == 1 && isSameValue(foundValues.single(), expectedValue)
+        }
+        return GoldenDocumentCheck(checkName, passed, detail = "expected ${expectedValue ?: "nothing"}, found $foundValues")
+    }
+
+    /** The wrong value isn't among the values found. */
+    private fun checkWrongValue(checkName: String, wrongValue: String, foundValues: List<Any>?, notFoundDetail: String): GoldenDocumentCheck {
+        if (foundValues == null) return GoldenDocumentCheck(checkName, passed = false, detail = notFoundDetail)
+        return GoldenDocumentCheck(
+            checkName,
+            passed = foundValues.none { isSameValue(it, wrongValue) },
+            detail = "must not find $wrongValue, found $foundValues",
+        )
     }
 
     // Amounts compare by value, so "1250.50" matches 1250.500

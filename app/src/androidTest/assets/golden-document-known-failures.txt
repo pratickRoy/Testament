@@ -1,5 +1,6 @@
-# Golden document checks that fail today. GoldenDocumentTest fails on any other failing check, and on a line
-# here that now passes, so the PR that fixes a check removes its line.
+# Golden document checks that fail today. GoldenDocumentTest reads this file from the test APK's assets and
+# compares it with every check it runs: it fails on a failing check that isn't listed here (a regression), and on
+# a line here whose check now passes, so the PR that fixes a check removes its line.
 # Each line: <case> / documentType, <case> / <field path>, or <case> / <field path> / wrong value <n>
 
 # The closing balance is in a summary table, labels on one row and amounts on the row below, so the text rules
