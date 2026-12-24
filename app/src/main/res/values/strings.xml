@@ -14,6 +14,7 @@
     <string name="home_reading_document">Reading document…</string>
     <string name="home_document_needs_choice">%1$s could be more than one thing. Choosing between them isn\'t supported yet.</string>
     <string name="home_document_unrecognized">%1$s doesn\'t match a supported document yet.</string>
+    <string name="home_save_test_case">Save as test case</string>
     <string name="authentication_email_sent_title">Check your email</string>
     <string name="authentication_email_sent_body">We sent a sign-in link to %1$s. Open it on this device to continue.</string>
     <string name="authentication_change_email">Use a different email</string>
@@ -23,6 +24,20 @@
     <string name="savings_account_bank_name">Bank</string>
     <string name="savings_account_account_number">Account number</string>
     <string name="savings_account_current_balance">Current balance</string>
+
+    <!-- Golden test cases (debug builds only) -->
+    <string name="golden_test_case_title">Save as test case</string>
+    <string name="golden_test_case_explanation">Correct anything the app got wrong. Values the app found that you don\'t choose are saved as wrong, so it\'s tested never to find them again.</string>
+    <string name="golden_test_case_document_type">Document type</string>
+    <string name="golden_test_case_no_document_type">None of these</string>
+    <string name="golden_test_case_typed_value">Something else</string>
+    <string name="golden_test_case_typed_value_label">Right value</string>
+    <string name="golden_test_case_typed_value_hint">As written on the document; amounts as plain digits, e.g. 1250.50</string>
+    <string name="golden_test_case_not_on_document">Not on this document</string>
+    <string name="golden_test_case_save">Save test case</string>
+    <string name="golden_test_case_cancel">Cancel</string>
+    <string name="golden_test_case_saved">Saved as %1$s in %2$s</string>
+    <string name="golden_test_case_done">Done</string>
 
     <!-- Generic errors -->
     <string name="error_base_bad_request">Something doesn\'t look right. Please check what you entered and try again.</string>
@@ -37,6 +52,7 @@
 
     <!-- Document errors -->
     <string name="error_document_unsupported_type">Choose a PDF or an image.</string>
+    <string name="error_golden_test_case_not_saved">We couldn\'t save this test case. Pick the document again and retry.</string>
     <string name="error_document_unreadable">We couldn\'t read this document. Try a different file.</string>
     <string name="error_document_password_protected">This PDF is password protected. Remove the password and try again.</string>
     <string name="error_document_too_large">This document is too large. Try one with fewer pages.</string>
