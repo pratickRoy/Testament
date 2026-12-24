@@ -18,10 +18,11 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.yaml.snakeyaml.Yaml
 import javax.inject.Inject
 
 private const val ANSWERS_SUFFIX = ".answers.json"
-private const val KNOWN_FAILURES_FILE = "golden-document-known-failures.txt"
+private const val BASELINE_FILE = "golden-document-baseline.yaml"
 private const val LOG_TAG = "GoldenDocumentTest"
 
 /**
@@ -29,8 +30,7 @@ private const val LOG_TAG = "GoldenDocumentTest"
  *
  * Put each `<case>.pdf` (or image) with its `<case>.answers.json` in the Git-ignored `golden-documents/`
  * folder; until the test cases are downloaded from Firebase, that's by hand. With the folder empty the test is
- * skipped, not passed. Fails on a failing check that isn't in the known failures, and on a known failure that
- * now passes.
+ * skipped, not passed. Only cases in the baseline are guarded; see golden-document-baseline.yaml.
  */
 @HiltAndroidTest
 // The documents reach DocumentReader through MediaStore's Downloads collection, added in Android 10
@@ -48,41 +48,55 @@ class GoldenDocumentTest {
 
     private val testAssets = InstrumentationRegistry.getInstrumentation().context.assets
     private val contentResolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+    private val checker = GoldenDocumentChecker()
 
     @Before
     fun injectDependencies() = hiltRule.inject()
 
     @Test
-    fun everyGoldenDocumentIsRecognizedAsItsAnswersSay() {
+    fun everyGuardedGoldenDocumentKeepsItsBaseline() {
         val assetNames = testAssets.list("").orEmpty().toList()
         val caseNames = assetNames.filter { it.endsWith(ANSWERS_SUFFIX) }.map { it.removeSuffix(ANSWERS_SUFFIX) }.sorted()
         assumeTrue("No golden documents in golden-documents/", caseNames.isNotEmpty())
 
-        val checker = GoldenDocumentChecker()
-        val checks = caseNames.flatMap { caseName ->
-            val answers = GoldenDocumentAnswers.fromJson(testAssets.open("$caseName$ANSWERS_SUFFIX").bufferedReader().use { it.readText() })
-            val documentAssetName = assetNames.single { it.startsWith("$caseName.") && !it.endsWith(ANSWERS_SUFFIX) }
-            checker.check(caseName, answers, recognize(documentAssetName))
+        val knownFailuresByCase = readBaseline()
+        val results = caseNames.map { caseName ->
+            GoldenCaseResult(caseName, checkCase(caseName, assetNames), knownFailuresByCase[caseName])
         }
-
-        val knownFailures = testAssets.open(KNOWN_FAILURES_FILE).bufferedReader().useLines { lines ->
-            lines.map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
-        }
-        val newFailures = checks.filter { !it.passed && it.name !in knownFailures }
-        val fixedFailures = checks.filter { it.passed && it.name in knownFailures }
-        val report = buildString {
-            appendLine("${checks.count { it.passed }} of ${checks.size} checks pass")
-            checks.forEach { check ->
-                val status = when (check) {
-                    in newFailures -> "NEW FAILURE"
-                    in fixedFailures -> "NOW PASSES, remove from $KNOWN_FAILURES_FILE"
-                    else -> if (check.passed) "pass" else "known failure"
-                }
-                appendLine("$status: ${check.name} (${check.detail})")
-            }
-        }
+        val report = results.joinToString("\n") { reportOf(it) }
         Log.i(LOG_TAG, report)
-        assertTrue(report, newFailures.isEmpty() && fixedFailures.isEmpty())
+        assertTrue(report, results.none { it.isGuarded && (it.newFailures.isNotEmpty() || it.fixedFailures.isNotEmpty()) })
+    }
+
+    private fun checkCase(caseName: String, assetNames: List<String>): List<GoldenDocumentCheck> {
+        val answers = GoldenDocumentAnswers.fromJson(testAssets.open("$caseName$ANSWERS_SUFFIX").bufferedReader().use { it.readText() })
+        val documentAssetName = assetNames.single { it.startsWith("$caseName.") && !it.endsWith(ANSWERS_SUFFIX) }
+        return checker.check(answers, recognize(documentAssetName))
+    }
+
+    /** Each guarded case's known failures; a case written as `case:` or `case: []` has none. */
+    private fun readBaseline(): Map<String, Set<String>> {
+        val baseline = testAssets.open(BASELINE_FILE).use { Yaml().load<Map<String, List<String>?>?>(it) }.orEmpty()
+        return baseline.mapValues { (_, knownFailures) -> knownFailures.orEmpty().toSet() }
+    }
+
+    private fun reportOf(result: GoldenCaseResult): String = buildString {
+        val checks = result.checks
+        appendLine("${result.caseName}: ${checks.count { it.passed }} of ${checks.size} checks pass")
+        checks.forEach { check ->
+            val status = when {
+                !result.isGuarded -> if (check.passed) "pass" else "fail"
+                check in result.newFailures -> "REGRESSION"
+                check in result.fixedFailures -> "NOW PASSES, remove from $BASELINE_FILE"
+                check.passed -> "pass"
+                else -> "known failure"
+            }
+            appendLine("  $status: ${check.name} (${check.detail})")
+        }
+        if (!result.isGuarded) {
+            appendLine("  New case, not guarded yet. To guard it as it is today, add to $BASELINE_FILE:")
+            appendLine(result.baselineEntry().prependIndent("    "))
+        }
     }
 
     /** Hands the document to DocumentReader as a content URI, like the picker does; a read error recognizes nothing. */
@@ -103,5 +117,19 @@ class GoldenDocumentTest {
         } finally {
             contentResolver.delete(documentUri, null, null)
         }
+    }
+}
+
+/** One case's checks against its baseline entry; [knownFailures] is null for a case the baseline doesn't guard yet. */
+private data class GoldenCaseResult(val caseName: String, val checks: List<GoldenDocumentCheck>, val knownFailures: Set<String>?) {
+
+    val isGuarded get() = knownFailures != null
+    val newFailures get() = checks.filter { !it.passed && it.name !in knownFailures.orEmpty() }
+    val fixedFailures get() = checks.filter { it.passed && it.name in knownFailures.orEmpty() }
+
+    /** The baseline entry that accepts this case as it is today. */
+    fun baselineEntry(): String {
+        val failingNames = checks.filterNot { it.passed }.map { it.name }
+        return if (failingNames.isEmpty()) "$caseName: []" else "$caseName:\n" + failingNames.joinToString("\n") { "  - $it" }
     }
 }

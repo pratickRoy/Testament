@@ -1,0 +1,17 @@
+# The golden document cases GoldenDocumentTest guards, each with the checks that fail today.
+#
+# A case listed here fails the test when one of its other checks fails (a regression), or when a check listed
+# here now passes, so the PR that fixes a check removes its line. A case with every check passing is `case: []`.
+#
+# A case missing here is new: the test reports its results and prints the block to add here, without failing.
+# Adding that block accepts the case as it is today and starts guarding it.
+
+idfc-first-savings-2026-12:
+  # The closing balance is in a summary table, labels on one row and amounts on the row below, so the text rules
+  # find no balance and the statement isn't recognized. Needs a layout rule.
+  - documentType
+  - bankName
+  - account.number
+  - account.currentBalance
+  # A transaction's IFSC code also gives Canara Bank as a bank name
+  - bankName / wrong value 1

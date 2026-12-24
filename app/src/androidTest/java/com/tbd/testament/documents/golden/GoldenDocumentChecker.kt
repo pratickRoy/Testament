@@ -4,32 +4,26 @@ import com.tbd.testament.documents.recognition.TestamentDocumentCandidate
 import java.math.BigDecimal
 
 /**
- * One thing a golden document must get right, named without personal data so known failures can be committed,
- * e.g. `idfc-first-savings-2026-12 / bankName / wrong value 1`. [detail] may hold the document's values.
+ * One thing a golden document must get right, named without personal data so the baseline can be committed,
+ * e.g. `bankName / wrong value 1`. [detail] may hold the document's values.
  */
 data class GoldenDocumentCheck(val name: String, val passed: Boolean, val detail: String)
 
 /** Compares what the app recognized in a golden document with its answers, one check per thing to get right. */
 class GoldenDocumentChecker {
 
-    fun check(caseName: String, answers: GoldenDocumentAnswers, candidates: List<TestamentDocumentCandidate>): List<GoldenDocumentCheck> {
+    fun check(answers: GoldenDocumentAnswers, candidates: List<TestamentDocumentCandidate>): List<GoldenDocumentCheck> {
         val candidate = candidates.find { it.documentType.simpleName == answers.documentTypeName }
-        val fieldChecks = answers.fieldAnswersByPath.flatMap { (path, answer) ->
-            checkField("$caseName / $path", path, answer, candidate, answers.documentTypeName)
-        }
-        return listOf(checkDocumentType(caseName, answers.documentTypeName, candidates)) + fieldChecks
+        val fieldChecks = answers.fieldAnswersByPath.flatMap { (path, answer) -> checkField(path, answer, candidate, answers.documentTypeName) }
+        return listOf(checkDocumentType(answers.documentTypeName, candidates)) + fieldChecks
     }
 
     /** The app found exactly the expected type, or nothing when the document matches no type. */
-    private fun checkDocumentType(
-        caseName: String,
-        expectedTypeName: String?,
-        candidates: List<TestamentDocumentCandidate>,
-    ): GoldenDocumentCheck {
+    private fun checkDocumentType(expectedTypeName: String?, candidates: List<TestamentDocumentCandidate>): GoldenDocumentCheck {
         val foundTypeNames = candidates.map { it.documentType.simpleName }
         val expectedTypeNames = listOfNotNull(expectedTypeName)
         return GoldenDocumentCheck(
-            "$caseName / documentType",
+            "documentType",
             passed = foundTypeNames == expectedTypeNames,
             detail = "expected $expectedTypeNames, found $foundTypeNames",
         )
@@ -37,7 +31,6 @@ class GoldenDocumentChecker {
 
     /** The field's value check, then one check per wrong value. */
     private fun checkField(
-        checkName: String,
         path: String,
         answer: GoldenFieldAnswer,
         candidate: TestamentDocumentCandidate?,
@@ -47,9 +40,9 @@ class GoldenDocumentChecker {
         val foundValues = candidate?.fieldCandidatesByPath?.get(path)?.map { it.value }
         val notFoundDetail = if (candidate == null) "not recognized as $expectedTypeName" else "no field $path"
         val wrongValueChecks = answer.wrongValues.mapIndexed { index, wrongValue ->
-            checkWrongValue("$checkName / wrong value ${index + 1}", wrongValue, foundValues, notFoundDetail)
+            checkWrongValue("$path / wrong value ${index + 1}", wrongValue, foundValues, notFoundDetail)
         }
-        return listOf(checkValue(checkName, answer.value, foundValues, notFoundDetail)) + wrongValueChecks
+        return listOf(checkValue(path, answer.value, foundValues, notFoundDetail)) + wrongValueChecks
     }
 
     /** Exactly the right value, so the app resolves it without asking; nothing when it isn't on the document. */
