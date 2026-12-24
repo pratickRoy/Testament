@@ -8,11 +8,14 @@ import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.LIST
+import com.squareup.kotlinpoet.MAP
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.STAR
+import com.squareup.kotlinpoet.STRING
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
+import com.squareup.kotlinpoet.WildcardTypeName
 
 /** Writes the four generated files for one definition. */
 class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
@@ -30,7 +33,11 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
 
     // SavingsAccountCandidate(bankName: List<FieldCandidate<String>>, account: AccountCandidate, score: Double)
     private fun candidateFile(): FileSpec {
-        val fieldCandidatesType = LIST.parameterizedBy(LIST.parameterizedBy(RecognitionNames.fieldCandidate.parameterizedBy(STAR)))
+        val fieldCandidatesByPathType = MAP.parameterizedBy(STRING, LIST.parameterizedBy(RecognitionNames.fieldCandidate.parameterizedBy(STAR)))
+        val documentTypeType = ClassName("java.lang", "Class").parameterizedBy(WildcardTypeName.producerOf(RecognitionNames.testamentDocument))
+        val fieldCandidatesByPath = CodeBlock.builder().add("mapOf(\n⇥")
+        definition.leafFields.forEach { leafField -> fieldCandidatesByPath.add("%S to %L,\n", leafField.path, leafField.path) }
+        fieldCandidatesByPath.add("⇤)")
         val scoreProperty = PropertySpec.builder("score", DOUBLE, KModifier.OVERRIDE).initializer("score").build()
         val candidateClass = dataClass(definition.candidateClassName, definition.members, NestedClassNaming.Candidate, listOf(scoreProperty)) {
             candidateListOf(it.valueTypeName)
@@ -38,15 +45,20 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
             .addKdoc("Every value each field of [%T] found. Generated from [%T].", definition.documentClassName, definition.definitionClassName)
             .addSuperinterface(RecognitionNames.testamentDocumentCandidate)
             .addProperty(
-                PropertySpec.builder("fieldCandidates", fieldCandidatesType, KModifier.OVERRIDE)
-                    .getter(FunSpec.getterBuilder().addStatement("return listOf(%L)", definition.leafFields.joinToString { it.path }).build())
+                PropertySpec.builder("documentType", documentTypeType, KModifier.OVERRIDE)
+                    .getter(FunSpec.getterBuilder().addStatement("return %T::class.java", definition.documentClassName).build())
+                    .build()
+            )
+            .addProperty(
+                PropertySpec.builder("fieldCandidatesByPath", fieldCandidatesByPathType, KModifier.OVERRIDE)
+                    .getter(FunSpec.getterBuilder().addStatement("return %L", fieldCandidatesByPath.build()).build())
                     .build()
             )
             .addFunction(
                 FunSpec.builder("resolve")
                     .addModifiers(KModifier.OVERRIDE)
                     .returns(definition.documentClassName.copy(nullable = true))
-                    .addStatement("if (fieldCandidates.any { it.size != 1 }) return null")
+                    .addStatement("if (fieldCandidatesByPath.values.any { it.size != 1 }) return null")
                     .addStatement(
                         "return %L",
                         construction(definition.documentClassName, definition.members, NestedClassNaming.Document) {

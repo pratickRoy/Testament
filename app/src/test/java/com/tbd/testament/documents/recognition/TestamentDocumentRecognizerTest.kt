@@ -8,7 +8,8 @@ import org.junit.Test
 class TestamentDocumentRecognizerTest {
 
     private class FixedScoreCandidate(override val score: Double) : TestamentDocumentCandidate {
-        override val fieldCandidates = emptyList<List<FieldCandidate<*>>>()
+        override val documentType = TestamentDocument::class.java
+        override val fieldCandidatesByPath = emptyMap<String, List<FieldCandidate<*>>>()
         override fun resolve(): TestamentDocument? = null
     }
 

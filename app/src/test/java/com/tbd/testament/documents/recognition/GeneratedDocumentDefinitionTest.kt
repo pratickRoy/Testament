@@ -65,12 +65,21 @@ class GeneratedDocumentDefinitionTest {
     }
 
     @Test
-    fun listsFieldCandidatesInDeclarationOrderIncludingNestedFields() {
+    fun candidateNamesItsDocumentType() {
+        assertEquals(ExampleRecord::class.java, candidateOf("Title: Passbook").documentType)
+    }
+
+    @Test
+    fun listsFieldCandidatesByPathInDeclarationOrderIncludingNestedFields() {
         val candidate = candidateOf("Title: Passbook", "Name: Asha", "PIN: 560034")
 
         assertEquals(
-            listOf(listOf(FieldCandidate("Passbook", 0.7)), listOf(FieldCandidate("Asha", 0.9)), listOf(FieldCandidate(560034, 0.9))),
-            candidate.fieldCandidates
+            listOf(
+                "title" to listOf(FieldCandidate("Passbook", 0.7)),
+                "holder.name" to listOf(FieldCandidate("Asha", 0.9)),
+                "holder.address.pinCode" to listOf(FieldCandidate(560034, 0.9)),
+            ),
+            candidate.fieldCandidatesByPath.toList()
         )
     }
 
