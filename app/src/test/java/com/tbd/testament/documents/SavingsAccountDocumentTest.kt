@@ -156,7 +156,10 @@ class SavingsAccountDocumentTest {
         val candidate = findCandidate(statementText)!!
 
         assertEquals(
-            listOf(FieldCandidate("7500.00".toBigDecimal(), 0.9), FieldCandidate("7000.00".toBigDecimal(), 0.8)),
+            listOf(
+                FieldCandidate("7500.00".toBigDecimal(), 0.9, listOf("closing balance")),
+                FieldCandidate("7000.00".toBigDecimal(), 0.8, listOf("available balance")),
+            ),
             candidate.account.currentBalance
         )
         assertNull(candidate.resolve())

@@ -33,15 +33,17 @@ private val accountNumberPattern = Regex(
 // Matches: "Closing Balance: Rs. 1,23,456.78 Cr", "Available Balance :\n₹ 45,210.50",
 // "Clear Balance as on 31/03/2026 : 7,000.00", "Cleared Balance (INR) 7,000.00",
 // and, with no label before it, "Balance as on 31-Mar-2026 : INR 8,900"
+private class BalancePattern(val pattern: Regex, val score: Double, val name: String)
+
 private val currentBalancePatternsByScore = listOf(
-    "closing" to 0.9,
-    "available" to 0.8,
-    "current" to 0.75,
-    "clear(?:ed)?" to 0.7,
-    "ledger" to 0.65,
-).map { (label, score) ->
-    Regex("""\b$label\s+balance(?:\s+as\s+(?:on|of|at)\s+$DATE)?$LABEL_TO_AMOUNT$AMOUNT""", RegexOption.IGNORE_CASE) to score
-} + (Regex("""\bbalance\s+as\s+(?:on|of|at)\s+$DATE$LABEL_TO_AMOUNT$AMOUNT""", RegexOption.IGNORE_CASE) to 0.6)
+    Triple("closing", 0.9, "closing balance"),
+    Triple("available", 0.8, "available balance"),
+    Triple("current", 0.75, "current balance"),
+    Triple("clear(?:ed)?", 0.7, "cleared balance"),
+    Triple("ledger", 0.65, "ledger balance"),
+).map { (label, score, name) ->
+    BalancePattern(Regex("""\b$label\s+balance(?:\s+as\s+(?:on|of|at)\s+$DATE)?$LABEL_TO_AMOUNT$AMOUNT""", RegexOption.IGNORE_CASE), score, name)
+} + BalancePattern(Regex("""\bbalance\s+as\s+(?:on|of|at)\s+$DATE$LABEL_TO_AMOUNT$AMOUNT""", RegexOption.IGNORE_CASE), 0.6, "balance as on a date")
 
 // An IFSC code: four letters for the bank, a zero, then six characters for the branch. Group 1 = the bank.
 // Matches: "SBIN0001234" (1 = "SBIN"), "UTIB0000123" (1 = "UTIB")
@@ -91,8 +93,10 @@ object SavingsAccountDocument {
     // Statements lead with the bank's name; the IFSC code's bank is the fallback
     val bankName = Field(
         rules = listOf(
-            KnownNameRule(indianBanks.associate { bank -> bank.name to listOf(bank.name) + bank.aliases }, score = 0.9),
-            TextPatternRule(ifscCodePattern, score = 0.8) { match -> indianBanks.find { it.ifscPrefix == match.groupValues[1] }?.name },
+            KnownNameRule(indianBanks.associate { bank -> bank.name to listOf(bank.name) + bank.aliases }, score = 0.9, name = "bank name"),
+            TextPatternRule(ifscCodePattern, score = 0.8, name = "IFSC code") { match ->
+                indianBanks.find { it.ifscPrefix == match.groupValues[1] }?.name
+            },
         ),
         isValid = { bankName -> indianBanks.any { it.name == bankName } },
     )
@@ -101,12 +105,14 @@ object SavingsAccountDocument {
 
         // Indian account numbers are 9 to 18 digits; statements often mask all but the last few
         val number = Field(
-            rules = listOf(TextPatternRule(accountNumberPattern, score = 0.9) { match -> match.groupValues[1].replace("-", "") }),
+            rules = listOf(TextPatternRule(accountNumberPattern, score = 0.9, name = "account number label") { match ->
+                match.groupValues[1].replace("-", "")
+            }),
             isValid = { accountNumber -> accountNumber.length in 9..18 && accountNumber.count(Char::isDigit) >= 4 },
         )
 
         val currentBalance = Field(
-            rules = currentBalancePatternsByScore.map { (pattern, score) -> TextPatternRule(pattern, score, ::readBalance) },
+            rules = currentBalancePatternsByScore.map { TextPatternRule(it.pattern, it.score, it.name, ::readBalance) },
         )
     }
 }

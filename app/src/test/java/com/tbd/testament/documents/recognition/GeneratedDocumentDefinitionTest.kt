@@ -51,7 +51,7 @@ class GeneratedDocumentDefinitionTest {
     fun candidateNestedClassesAreNamedAsCandidates() {
         val holder: ExampleRecordCandidate.HolderCandidate = candidateOf("Title: Passbook", "Name: Asha").holder
 
-        assertEquals(listOf(FieldCandidate("Asha", 0.9)), holder.name)
+        assertEquals(listOf(FieldCandidate("Asha", 0.9, listOf("name label"))), holder.name)
         assertEquals(emptyList<FieldCandidate<Int>>(), holder.address.pinCode)
         assertEquals(ExampleRecordCandidate.HolderCandidate.AddressCandidate::class, holder.address::class)
     }
@@ -60,8 +60,8 @@ class GeneratedDocumentDefinitionTest {
     fun candidateOfPutsEachFieldsCandidatesInItsTypedProperty() {
         val candidate = candidateOf("Title: Passbook", "Name: Asha", "PIN: 560034", "PIN: 400001")
 
-        assertEquals(listOf(FieldCandidate("Passbook", 0.7)), candidate.title)
-        assertEquals(listOf(FieldCandidate(560034, 0.9), FieldCandidate(400001, 0.9)), candidate.holder.address.pinCode)
+        assertEquals(listOf(FieldCandidate("Passbook", 0.7, listOf("title label"))), candidate.title)
+        assertEquals(listOf(FieldCandidate(560034, 0.9, listOf("PIN label")), FieldCandidate(400001, 0.9, listOf("PIN label"))), candidate.holder.address.pinCode)
     }
 
     @Test
@@ -75,9 +75,9 @@ class GeneratedDocumentDefinitionTest {
 
         assertEquals(
             listOf(
-                "title" to listOf(FieldCandidate("Passbook", 0.7)),
-                "holder.name" to listOf(FieldCandidate("Asha", 0.9)),
-                "holder.address.pinCode" to listOf(FieldCandidate(560034, 0.9)),
+                "title" to listOf(FieldCandidate("Passbook", 0.7, listOf("title label"))),
+                "holder.name" to listOf(FieldCandidate("Asha", 0.9, listOf("name label"))),
+                "holder.address.pinCode" to listOf(FieldCandidate(560034, 0.9, listOf("PIN label"))),
             ),
             candidate.fieldCandidatesByPath.toList()
         )
