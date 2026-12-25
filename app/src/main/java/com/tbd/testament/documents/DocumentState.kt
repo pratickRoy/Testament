@@ -5,7 +5,7 @@ import com.tbd.testament.TestamentException
 import com.tbd.testament.TestamentState
 import com.tbd.testament.documents.recognition.TestamentDocumentRecognition
 
-/** @property lastReadDocument what the last read found, for the debug build's "Save as test case"; null while reading */
+/** @property lastReadDocument what the last read found, for "Save as test case"; null while reading */
 data class DocumentState(
     override val step: DocumentStep = DocumentStep.ChooseDocument,
     override val isLoading: Boolean = false,

@@ -25,7 +25,7 @@
     <string name="savings_account_account_number">Account number</string>
     <string name="savings_account_current_balance">Current balance</string>
 
-    <!-- Golden test cases (debug builds only) -->
+    <!-- Golden test cases -->
     <string name="golden_test_case_title">Save as test case</string>
     <string name="golden_test_case_explanation">Confirm or correct what the app found. Only your answers are saved, and the app is tested to find exactly them.</string>
     <string name="golden_test_case_document_type">Document type</string>

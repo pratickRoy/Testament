@@ -52,8 +52,6 @@ android {
     }
     buildFeatures {
         compose = true
-        // BuildConfig.DEBUG shows the debug-only "Save as test case" button
-        buildConfig = true
     }
     sourceSets {
         // Golden documents hold real personal data, so they live in a Git-ignored folder and only reach the test APK

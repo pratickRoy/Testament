@@ -19,25 +19,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tbd.testament.R
-import com.tbd.testament.documents.SavingsAccount
 import com.tbd.testament.documents.recognition.TestamentDocument
-import com.tbd.testament.ui.theme.TestamentTheme
 
-/** The debug build's "Save as test case" form: QA confirms or corrects the type and each field, then shares the case. */
+/** The "Save as test case" form: QA confirms or corrects the type and each field, then shares the case. */
 @Composable
 fun GoldenTestCaseScreen(
     state: GoldenTestCaseState,
@@ -118,44 +110,6 @@ private fun ChoiceRow(label: String, selected: Boolean, detail: String? = null, 
         Column {
             Text(label)
             detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-    }
-}
-
-// Interactive in Android Studio's preview: choices change the form as the view model would, with made-up values
-@Preview(showBackground = true, heightDp = 1100)
-@Composable
-private fun GoldenTestCasePreview() {
-    var form by remember {
-        mutableStateOf(
-            GoldenTestCaseForm(
-                documentTypes = listOf(SavingsAccount::class.java),
-                documentType = SavingsAccount::class.java,
-                fields = listOf(
-                    GoldenFieldForm(
-                        "bankName",
-                        listOf(GoldenFieldOption("IDFC FIRST Bank", 0.9, listOf("bank name", "IFSC code")), GoldenFieldOption("Canara Bank", 0.8, listOf("IFSC code"))),
-                        GoldenFieldChoice.FoundValue("IDFC FIRST Bank"),
-                    ),
-                    GoldenFieldForm(
-                        "account.number",
-                        listOf(GoldenFieldOption("912010012345678", 0.9, listOf("account number label"))),
-                        GoldenFieldChoice.FoundValue("912010012345678"),
-                    ),
-                    GoldenFieldForm("account.currentBalance", emptyList(), GoldenFieldChoice.TypedValue("")),
-                ),
-            )
-        )
-    }
-    TestamentTheme {
-        Surface {
-            GoldenTestCaseScreen(
-                state = GoldenTestCaseState(GoldenTestCaseStep.Editing(form)),
-                onChooseDocumentType = { form = form.copy(documentType = it, fields = if (it == null) emptyList() else form.fields) },
-                onChooseField = { path, choice -> form = form.copy(fields = form.fields.map { if (it.path == path) it.copy(choice = choice) else it }) },
-                onShare = {},
-                onClose = {},
-            )
         }
     }
 }

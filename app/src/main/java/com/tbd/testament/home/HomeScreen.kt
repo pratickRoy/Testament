@@ -27,7 +27,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.tbd.testament.BuildConfig
 import com.tbd.testament.R
 import com.tbd.testament.authentication.AuthenticationStep
 import com.tbd.testament.authentication.AuthenticationViewModel
@@ -44,8 +43,8 @@ import java.util.Locale
 private val DOCUMENT_MIME_TYPES = arrayOf("application/pdf", "image/*")
 
 /**
- * Connects the home destination to session state, the sign-out action, document recognition, and in debug builds
- * saving a read document as a golden test case.
+ * Connects the home destination to session state, the sign-out action, document recognition, and saving a read
+ * document as a golden test case.
  */
 @Composable
 fun HomeRoute(
@@ -88,7 +87,7 @@ fun HomeRoute(
         return
     }
 
-    val lastReadDocument = documentState.lastReadDocument?.takeIf { BuildConfig.DEBUG }
+    val lastReadDocument = documentState.lastReadDocument
     HomeScreen(
         userEmail = signedIn.email,
         documentStep = documentState.step,
@@ -141,7 +140,7 @@ fun HomeScreen(
                 Text(documentErrorMessage, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
             else -> {
                 DocumentResult(documentStep)
-                // Only in debug builds, once a document has been read
+                // Once a document has been read
                 if (onSaveTestCase != null) {
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedButton(onClick = onSaveTestCase) {

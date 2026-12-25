@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 import javax.inject.Inject
 
-/** Runs the debug build's "Save as test case" form for the document the app just read. */
+/** Runs the "Save as test case" form for the document the app just read. */
 @HiltViewModel
 class GoldenTestCaseViewModel @Inject constructor(
     private val schemasByDocumentType: @JvmSuppressWildcards Map<Class<*>, TestamentDocumentSchema<*>>,

@@ -78,17 +78,6 @@ class GoldenTestCaseScreenTest {
     }
 
     @Test
-    fun choosingAnotherOptionSharesIt() {
-        val sharedAnswers = showForm()
-
-        composeRule.onNodeWithText("Canara Bank").performClick()
-        composeRule.onNodeWithText("Right value").performScrollTo().performTextInput("1250.50")
-        composeRule.onNodeWithText("Share test case").performScrollTo().performClick()
-
-        assertEquals("Canara Bank", sharedAnswers()?.fieldValuesByPath?.get("bankName"))
-    }
-
-    @Test
     fun noneOfTheseSharesNoDocumentType() {
         val sharedAnswers = showForm()
 

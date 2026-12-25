@@ -15,7 +15,7 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 
-// Matches the FileProvider's cache path in the debug manifest
+// Matches the FileProvider's cache path in the manifest
 private const val CASES_FOLDER = "golden-test-cases"
 
 /**
