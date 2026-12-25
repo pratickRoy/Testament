@@ -11,14 +11,14 @@ object TitleScoreScorer : DocumentScorer {
 @TestamentDocumentDefinition(scorer = TitleScoreScorer::class)
 object ExampleRecordDocument {
 
-    val title = Field(listOf(TextPatternRule(Regex("""Title: (\w+)"""), score = 0.7) { it.groupValues[1] }))
+    val title = Field(listOf(TextPatternRule(Regex("""Title: (\w+)"""), score = 0.7, name = "title label") { it.groupValues[1] }))
 
     object Holder {
 
-        val name = Field(listOf(TextPatternRule(Regex("""Name: (\w+)"""), score = 0.9) { it.groupValues[1] }))
+        val name = Field(listOf(TextPatternRule(Regex("""Name: (\w+)"""), score = 0.9, name = "name label") { it.groupValues[1] }))
 
         object Address {
-            val pinCode = Field(listOf(TextPatternRule(Regex("""PIN: (\d{6})"""), score = 0.9) { it.groupValues[1].toInt() }))
+            val pinCode = Field(listOf(TextPatternRule(Regex("""PIN: (\d{6})"""), score = 0.9, name = "PIN label") { it.groupValues[1].toInt() }))
         }
     }
 }
