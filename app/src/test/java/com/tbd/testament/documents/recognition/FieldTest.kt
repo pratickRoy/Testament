@@ -12,7 +12,7 @@ class FieldTest {
     @Test
     fun textPatternRuleSkipsMatchesItCannotConvertAndScoresAndNamesTheRest() {
         assertEquals(
-            listOf(FieldCandidate(7, 0.5, listOf("digits")), FieldCandidate(42, 0.5, listOf("digits"))),
+            listOf(FieldCandidate(7, 0.5, listOf(RuleMatch("digits", 0.5))), FieldCandidate(42, 0.5, listOf(RuleMatch("digits", 0.5)))),
             digitsRule.findCandidates(documentOfLines("0 7 42"))
         )
     }
@@ -30,7 +30,7 @@ class FieldTest {
         )
 
         assertEquals(
-            listOf(FieldCandidate("Canara Bank", 0.9, listOf("bank name")), FieldCandidate("State Bank of India", 0.9, listOf("bank name"))),
+            listOf(FieldCandidate("Canara Bank", 0.9, listOf(RuleMatch("bank name", 0.9))), FieldCandidate("State Bank of India", 0.9, listOf(RuleMatch("bank name", 0.9)))),
             bankRule.findCandidates(documentOfLines("Canara Bank", "Transfer from State Bank of India"))
         )
     }
@@ -38,7 +38,7 @@ class FieldTest {
     @Test
     fun knownNameRuleMatchesAliasesAcrossLineBreaksAndCase() {
         val bankRule = KnownNameRule(mapOf("State Bank of India" to listOf("State Bank of India", "SBI")), score = 0.9, name = "bank name")
-        val stateBankOfIndia = FieldCandidate("State Bank of India", 0.9, listOf("bank name"))
+        val stateBankOfIndia = FieldCandidate("State Bank of India", 0.9, listOf(RuleMatch("bank name", 0.9)))
 
         assertEquals(
             listOf(stateBankOfIndia, stateBankOfIndia),
@@ -55,10 +55,10 @@ class FieldTest {
 
     @Test
     fun fieldKeepsEveryRuleThatFoundAValueStrongestFirst() {
-        val strongerRule = FieldRule { _ -> listOf(FieldCandidate(7, 0.9, listOf("labelled number"))) }
+        val strongerRule = FieldRule { _ -> listOf(FieldCandidate(7, 0.9, listOf(RuleMatch("labelled number", 0.9)))) }
         val field = Field(listOf(digitsRule, strongerRule))
 
-        assertEquals(listOf(FieldCandidate(7, 0.9, listOf("labelled number", "digits"))), field.findCandidates(documentOfLines("7")))
+        assertEquals(listOf(FieldCandidate(7, 0.9, listOf(RuleMatch("labelled number", 0.9), RuleMatch("digits", 0.5)))), field.findCandidates(documentOfLines("7")))
     }
 
     @Test

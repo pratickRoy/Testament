@@ -1,6 +1,7 @@
 package com.tbd.testament.documents
 
 import com.tbd.testament.documents.recognition.FieldCandidate
+import com.tbd.testament.documents.recognition.RuleMatch
 import com.tbd.testament.documents.recognition.RuleCandidateFinder
 import com.tbd.testament.documents.recognition.FullMatchScorer
 import kotlinx.coroutines.runBlocking
@@ -157,8 +158,8 @@ class SavingsAccountDocumentTest {
 
         assertEquals(
             listOf(
-                FieldCandidate("7500.00".toBigDecimal(), 0.9, listOf("closing balance")),
-                FieldCandidate("7000.00".toBigDecimal(), 0.8, listOf("available balance")),
+                FieldCandidate("7500.00".toBigDecimal(), 0.9, listOf(RuleMatch("closing balance", 0.9))),
+                FieldCandidate("7000.00".toBigDecimal(), 0.8, listOf(RuleMatch("available balance", 0.8))),
             ),
             candidate.account.currentBalance
         )

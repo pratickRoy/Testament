@@ -3,6 +3,7 @@ package com.tbd.testament.documents.recognition.rules
 import com.tbd.testament.documents.Document
 import com.tbd.testament.documents.recognition.FieldCandidate
 import com.tbd.testament.documents.recognition.FieldRule
+import com.tbd.testament.documents.recognition.RuleMatch
 
 /**
  * Known names, each with aliases, found in the text earliest first. A name inside a longer match isn't a
@@ -31,6 +32,6 @@ class KnownNameRule<T : Any>(
                 matches.any { (_, other) -> other != range && other.first <= range.first && range.last <= other.last }
             }
             .sortedBy { (_, range) -> range.first }
-            .map { (value, _) -> FieldCandidate(value, score, listOf(name)) }
+            .map { (value, _) -> FieldCandidate(value, score, listOf(RuleMatch(name, score))) }
     }
 }

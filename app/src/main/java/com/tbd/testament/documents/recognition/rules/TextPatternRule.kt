@@ -3,6 +3,7 @@ package com.tbd.testament.documents.recognition.rules
 import com.tbd.testament.documents.Document
 import com.tbd.testament.documents.recognition.FieldCandidate
 import com.tbd.testament.documents.recognition.FieldRule
+import com.tbd.testament.documents.recognition.RuleMatch
 
 /**
  * Every match of a pattern in the document's reading-order text, converted to a value; null skips a match.
@@ -16,5 +17,5 @@ class TextPatternRule<T : Any>(
 ) : FieldRule<T> {
 
     override fun findCandidates(document: Document): List<FieldCandidate<T>> =
-        pattern.findAll(document.text).mapNotNull { convert(it) }.map { FieldCandidate(it, score, listOf(name)) }.toList()
+        pattern.findAll(document.text).mapNotNull { convert(it) }.map { FieldCandidate(it, score, listOf(RuleMatch(name, score))) }.toList()
 }
