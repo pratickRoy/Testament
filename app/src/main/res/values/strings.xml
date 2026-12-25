@@ -14,6 +14,7 @@
     <string name="home_reading_document">Reading document…</string>
     <string name="home_document_needs_choice">%1$s could be more than one thing. Choosing between them isn\'t supported yet.</string>
     <string name="home_document_unrecognized">%1$s doesn\'t match a supported document yet.</string>
+    <string name="home_save_test_case">Save as test case</string>
     <string name="authentication_email_sent_title">Check your email</string>
     <string name="authentication_email_sent_body">We sent a sign-in link to %1$s. Open it on this device to continue.</string>
     <string name="authentication_change_email">Use a different email</string>
@@ -36,6 +37,7 @@
     <string name="golden_test_case_not_on_document">Not on this document</string>
     <string name="golden_test_case_share">Share test case</string>
     <string name="golden_test_case_cancel">Cancel</string>
+    <string name="golden_test_case_share_title">Save the test case to the golden documents folder</string>
 
     <!-- Generic errors -->
     <string name="error_base_bad_request">Something doesn\'t look right. Please check what you entered and try again.</string>
@@ -50,6 +52,7 @@
 
     <!-- Document errors -->
     <string name="error_document_unsupported_type">Choose a PDF or an image.</string>
+    <string name="error_golden_test_case_not_written">We couldn\'t write this test case. Pick the document again and retry.</string>
     <string name="error_document_unreadable">We couldn\'t read this document. Try a different file.</string>
     <string name="error_document_password_protected">This PDF is password protected. Remove the password and try again.</string>
     <string name="error_document_too_large">This document is too large. Try one with fewer pages.</string>

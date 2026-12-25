@@ -37,7 +37,7 @@ import com.tbd.testament.documents.SavingsAccount
 import com.tbd.testament.documents.recognition.TestamentDocument
 import com.tbd.testament.ui.theme.TestamentTheme
 
-/** The debug build's "Save as test case" form: QA confirms or corrects the type and each field. */
+/** The debug build's "Save as test case" form: QA confirms or corrects the type and each field, then shares the case. */
 @Composable
 fun GoldenTestCaseScreen(
     state: GoldenTestCaseState,

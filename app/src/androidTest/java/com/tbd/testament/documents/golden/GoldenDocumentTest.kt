@@ -8,7 +8,6 @@ import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tbd.testament.TestamentException
 import com.tbd.testament.documents.DocumentReader
-import com.tbd.testament.documents.recognition.TestamentDocumentCandidateFinder
 import com.tbd.testament.documents.recognition.TestamentDocumentRecognizer
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -47,9 +46,6 @@ class GoldenDocumentTest {
     @Inject
     lateinit var documentRecognizer: TestamentDocumentRecognizer
 
-    @Inject
-    lateinit var candidateFinders: List<@JvmSuppressWildcards TestamentDocumentCandidateFinder>
-
     private val testAssets = InstrumentationRegistry.getInstrumentation().context.assets
     private val contentResolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
 
@@ -76,8 +72,8 @@ class GoldenDocumentTest {
     }
 
     /**
-     * Hands the document to DocumentReader as a content URI, like the picker does, then asks both the recognizer
-     * (what the app picks) and every finder (every type tried, rejected ones included). A read error finds nothing.
+     * Hands the document to DocumentReader as a content URI, like the picker does, and recognizes it. A read error
+     * finds nothing.
      */
     private fun diagnoseDocument(documentAssetName: String, answers: GoldenDocumentAnswers): GoldenDocumentDiagnosis {
         val documentDetails = ContentValues().apply {
@@ -90,8 +86,8 @@ class GoldenDocumentTest {
                 testAssets.open(documentAssetName).use { it.copyTo(output) }
             }
             return runBlocking {
-                val document = documentReader.read(documentUri)
-                GoldenDocumentDiagnoser().diagnose(answers, documentRecognizer.findCandidates(document), candidateFinders.flatMap { it.find(document) })
+                val recognition = documentRecognizer.recognize(documentReader.read(documentUri))
+                GoldenDocumentDiagnoser().diagnose(answers, recognition.pickedCandidates, recognition.everyCandidate)
             }
         } catch (exception: TestamentException) {
             Log.w(LOG_TAG, "Couldn't read $documentAssetName", exception)
