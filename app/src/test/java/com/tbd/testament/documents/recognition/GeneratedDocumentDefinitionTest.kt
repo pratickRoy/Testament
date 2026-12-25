@@ -11,7 +11,7 @@ class GeneratedDocumentDefinitionTest {
     /** The generated candidate, found through the rule finder; null when the scorer rejects it. */
     private fun findCandidate(vararg lines: String): ExampleRecordCandidate? {
         val finder = RuleCandidateFinder(mapOf(ExampleRecord::class.java to ExampleRecordSchema))
-        return runBlocking { finder.find(documentOfLines(*lines)) }.singleOrNull() as ExampleRecordCandidate?
+        return runBlocking { finder.find(documentOfLines(*lines)) }.singleOrNull { it.score != null } as ExampleRecordCandidate?
     }
 
     private fun candidateOf(vararg lines: String): ExampleRecordCandidate = findCandidate(*lines)!!
@@ -39,7 +39,7 @@ class GeneratedDocumentDefinitionTest {
 
     @Test
     fun candidateCarriesItsScore() {
-        assertEquals(0.7, candidateOf("Title: Passbook", "Name: Asha", "PIN: 560034").score, 0.0)
+        assertEquals(0.7, candidateOf("Title: Passbook", "Name: Asha", "PIN: 560034").score!!, 0.0)
     }
 
     @Test

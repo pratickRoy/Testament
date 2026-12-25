@@ -31,14 +31,14 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
         return fileOf(definition.documentClassName, documentClass)
     }
 
-    // SavingsAccountCandidate(bankName: List<FieldCandidate<String>>, account: AccountCandidate, score: Double)
+    // SavingsAccountCandidate(bankName: List<FieldCandidate<String>>, account: AccountCandidate, score: Double?)
     private fun candidateFile(): FileSpec {
         val fieldCandidatesByPathType = MAP.parameterizedBy(STRING, LIST.parameterizedBy(RecognitionNames.fieldCandidate.parameterizedBy(STAR)))
         val documentTypeType = ClassName("java.lang", "Class").parameterizedBy(WildcardTypeName.producerOf(RecognitionNames.testamentDocument))
         val fieldCandidatesByPath = CodeBlock.builder().add("mapOf(\n⇥")
         definition.leafFields.forEach { leafField -> fieldCandidatesByPath.add("%S to %L,\n", leafField.path, leafField.path) }
         fieldCandidatesByPath.add("⇤)")
-        val scoreProperty = PropertySpec.builder("score", DOUBLE, KModifier.OVERRIDE).initializer("score").build()
+        val scoreProperty = PropertySpec.builder("score", DOUBLE.copy(nullable = true), KModifier.OVERRIDE).initializer("score").build()
         val candidateClass = dataClass(definition.candidateClassName, definition.members, NestedClassNaming.Candidate, listOf(scoreProperty)) {
             candidateListOf(it.valueTypeName)
         }
@@ -96,7 +96,7 @@ class DocumentDefinitionFiles(private val definition: DocumentDefinition) {
                 FunSpec.builder("candidateOf")
                     .addModifiers(KModifier.OVERRIDE)
                     .addParameter("foundCandidates", RecognitionNames.foundCandidates)
-                    .addParameter("score", DOUBLE)
+                    .addParameter("score", DOUBLE.copy(nullable = true))
                     .returns(definition.candidateClassName)
                     .addStatement(
                         "return %L",

@@ -15,13 +15,13 @@ class RuleCandidateFinder @Inject constructor(
 
     // Rules run regexes over the whole text, so keep them off the main thread
     override suspend fun find(document: Document): List<TestamentDocumentCandidate> = withContext(Dispatchers.Default) {
-        schemasByDocumentType.values.mapNotNull { schema -> findCandidate(schema, document) }
+        schemasByDocumentType.values.map { schema -> findCandidate(schema, document) }
     }
 
-    /** The schema's candidate, or null when its scorer rejects what the fields found. */
-    private fun findCandidate(schema: TestamentDocumentSchema<*>, document: Document): TestamentDocumentCandidate? {
+    /** The schema's candidate, with a null score when its scorer rejects what the fields found. */
+    private fun findCandidate(schema: TestamentDocumentSchema<*>, document: Document): TestamentDocumentCandidate {
         val candidatesByField = schema.fields.associate { it.field to it.field.findCandidates(document) }
-        val score = schema.scorer.score(schema.fields.map { candidatesByField.getValue(it.field) }) ?: return null
+        val score = schema.scorer.score(schema.fields.map { candidatesByField.getValue(it.field) })
         return schema.candidateOf(FoundCandidates(candidatesByField), score)
     }
 }
