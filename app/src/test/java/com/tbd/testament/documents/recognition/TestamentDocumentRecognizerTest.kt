@@ -7,7 +7,7 @@ import org.junit.Test
 
 class TestamentDocumentRecognizerTest {
 
-    private class FixedScoreCandidate(override val score: Double) : TestamentDocumentCandidate {
+    private class FixedScoreCandidate(override val score: Double?) : TestamentDocumentCandidate {
         override val documentType = TestamentDocument::class.java
         override val fieldCandidatesByPath = emptyMap<String, List<FieldCandidate<*>>>()
         override fun resolve(): TestamentDocument? = null
@@ -41,6 +41,20 @@ class TestamentDocumentRecognizerTest {
         val second = FixedScoreCandidate(3.0)
 
         assertEquals(listOf(first, second), recognize(FixedFinder(first, second, FixedScoreCandidate(1.0))))
+    }
+
+    @Test
+    fun neverPicksACandidateItsScorerRejected() {
+        val accepted = FixedScoreCandidate(1.0)
+
+        assertEquals(listOf(accepted), recognize(FixedFinder(FixedScoreCandidate(null), accepted)))
+    }
+
+    @Test
+    fun movesToTheNextFinderWhenEarlierOnesFindOnlyRejectedCandidates() {
+        val fromSecondFinder = FixedScoreCandidate(1.0)
+
+        assertEquals(listOf(fromSecondFinder), recognize(FixedFinder(FixedScoreCandidate(null)), FixedFinder(fromSecondFinder)))
     }
 
     @Test

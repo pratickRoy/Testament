@@ -12,7 +12,7 @@ interface TestamentDocumentSchema<C : TestamentDocumentCandidate> {
 
     val scorer: DocumentScorer
 
-    fun candidateOf(foundCandidates: FoundCandidates, score: Double): C
+    fun candidateOf(foundCandidates: FoundCandidates, score: Double?): C
 }
 
 /** A field and where it sits in the generated classes, e.g. `account.number`. */

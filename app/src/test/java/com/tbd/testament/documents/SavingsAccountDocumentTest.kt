@@ -23,7 +23,7 @@ class SavingsAccountDocumentTest {
     /** The generated candidate, found through the rule finder; null when the scorer rejects it. */
     private fun findCandidate(statementText: String): SavingsAccountCandidate? {
         val finder = RuleCandidateFinder(mapOf(SavingsAccount::class.java to SavingsAccountSchema))
-        return runBlocking { finder.find(documentOf(statementText)) }.singleOrNull() as SavingsAccountCandidate?
+        return runBlocking { finder.find(documentOf(statementText)) }.singleOrNull { it.score != null } as SavingsAccountCandidate?
     }
 
     private fun recognize(statementText: String): SavingsAccount? = findCandidate(statementText)?.resolve()
@@ -177,7 +177,7 @@ class SavingsAccountDocumentTest {
 
         // Bank name 0.9, account number 0.9, closing balance 0.9 (available's 0.8 isn't the best)
         assertEquals(FullMatchScorer, SavingsAccountSchema.scorer)
-        assertEquals(2.7, findCandidate(statementText)!!.score, 0.0001)
+        assertEquals(2.7, findCandidate(statementText)!!.score!!, 0.0001)
     }
 
     @Test
