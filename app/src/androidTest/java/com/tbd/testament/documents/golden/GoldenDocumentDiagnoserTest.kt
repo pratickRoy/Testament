@@ -66,7 +66,7 @@ class GoldenDocumentDiagnoserTest {
 
         assertEquals(GoldenDocumentOutcome.Missed, diagnosis.outcome)
         assertEquals(listOf(GoldenFieldOutcome.Correct, GoldenFieldOutcome.Missed), diagnosis.fieldDiagnoses.map { it.outcome })
-        assertEquals(listOf(GoldenTypeOption("SavingsAccount", null, picked = false)), diagnosis.typeOptions)
+        assertEquals(listOf(DocumentTypeCandidate("SavingsAccount", null, picked = false)), diagnosis.documentTypeCandidates)
     }
 
     @Test

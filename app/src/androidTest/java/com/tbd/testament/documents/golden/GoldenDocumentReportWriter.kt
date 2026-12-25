@@ -26,9 +26,9 @@ object GoldenDocumentReportWriter {
 
     private fun StringBuilder.appendDocumentType(diagnosis: GoldenDocumentDiagnosis) {
         appendLine("| document type: ${diagnosis.outcome}, expected ${diagnosis.expectedTypeName ?: "none"}")
-        diagnosis.typeOptions.forEach { option ->
-            val score = option.score?.let { "score ${formatScore(it)}" } ?: "rejected by its scorer"
-            appendLine("|   ${option.documentTypeName}  $score${if (option.picked) "  picked" else ""}")
+        diagnosis.documentTypeCandidates.forEach { candidate ->
+            val score = candidate.score?.let { "score ${formatScore(it)}" } ?: "rejected by its scorer"
+            appendLine("|   ${candidate.documentTypeName}  $score${if (candidate.picked) "  picked" else ""}")
         }
     }
 

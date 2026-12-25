@@ -55,8 +55,11 @@ enum class GoldenFieldOutcome(val passes: Boolean) {
     NotInSchema(passes = false),
 }
 
-/** One document type the finders tried, with its score; a null score means its scorer rejected it. */
-data class GoldenTypeOption(val documentTypeName: String, val score: Double?, val picked: Boolean)
+/**
+ * One document type the finders tried: the score its scorer gave, null when it rejected the type, and whether the
+ * recognizer picked it. The engine's view; the golden type is in the answers.
+ */
+data class DocumentTypeCandidate(val documentTypeName: String, val score: Double?, val picked: Boolean)
 
 data class GoldenFieldDiagnosis(
     val path: String,
@@ -68,7 +71,7 @@ data class GoldenFieldDiagnosis(
 data class GoldenDocumentDiagnosis(
     val expectedTypeName: String?,
     val outcome: GoldenDocumentOutcome,
-    val typeOptions: List<GoldenTypeOption>,
+    val documentTypeCandidates: List<DocumentTypeCandidate>,
     val fieldDiagnoses: List<GoldenFieldDiagnosis>,
 ) {
     /** The app resolves the whole document without asking: the right type and every field right. */
@@ -94,7 +97,7 @@ class GoldenDocumentDiagnoser {
         return GoldenDocumentDiagnosis(
             expectedTypeName = answers.documentTypeName,
             outcome = documentOutcome(answers.documentTypeName, pickedCandidates.map { it.documentType.simpleName }),
-            typeOptions = everyCandidate.map { GoldenTypeOption(it.documentType.simpleName, it.score, picked = it in pickedCandidates) },
+            documentTypeCandidates = everyCandidate.map { DocumentTypeCandidate(it.documentType.simpleName, it.score, picked = it in pickedCandidates) },
             fieldDiagnoses = fieldDiagnoses(answers.fieldValuesByPath, expectedCandidate?.fieldCandidatesByPath.orEmpty()),
         )
     }
