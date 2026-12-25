@@ -10,11 +10,7 @@ class GoldenDocumentAnswersTest {
     fun readsBackWhatItWrites() {
         val answers = GoldenDocumentAnswers(
             documentTypeName = "SavingsAccount",
-            fieldAnswersByPath = mapOf(
-                "bankName" to GoldenFieldAnswer("Axis Bank", wrongValues = listOf("Canara Bank", "HDFC Bank")),
-                "account.number" to GoldenFieldAnswer("912010012345678", wrongValues = emptyList()),
-                "account.currentBalance" to GoldenFieldAnswer(null, wrongValues = listOf("1250.50")),
-            ),
+            fieldValuesByPath = mapOf("bankName" to "Axis Bank", "account.number" to "912010012345678", "account.currentBalance" to null),
         )
 
         assertEquals(answers, GoldenDocumentAnswers.fromJson(answers.toJson()))
@@ -22,7 +18,7 @@ class GoldenDocumentAnswersTest {
 
     @Test
     fun readsBackNoDocumentType() {
-        val answers = GoldenDocumentAnswers(documentTypeName = null, fieldAnswersByPath = emptyMap())
+        val answers = GoldenDocumentAnswers(documentTypeName = null, fieldValuesByPath = emptyMap())
 
         assertEquals(answers, GoldenDocumentAnswers.fromJson(answers.toJson()))
     }
