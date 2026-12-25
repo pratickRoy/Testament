@@ -1,5 +1,6 @@
 package com.tbd.testament.documents.golden
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -15,9 +16,23 @@ import org.json.JSONObject
  * }
  * ```
  *
- * `documentType` is null for a document that matches no type. Fields are keyed by their schema path.
+ * `documentType` is null for a document that matches no type. Fields are keyed by their schema path. Written by
+ * [toJson] for the debug build's "Save as test case" form, and read by GoldenDocumentTest.
  */
 data class GoldenDocumentAnswers(val documentTypeName: String?, val fieldAnswersByPath: Map<String, GoldenFieldAnswer>) {
+
+    fun toJson(): String {
+        val fields = JSONObject()
+        fieldAnswersByPath.forEach { (path, answer) ->
+            val field = JSONObject().put("value", answer.value ?: JSONObject.NULL)
+            if (answer.wrongValues.isNotEmpty()) field.put("wrongValues", JSONArray(answer.wrongValues))
+            fields.put(path, field)
+        }
+        return JSONObject()
+            .put("documentType", documentTypeName ?: JSONObject.NULL)
+            .put("fields", fields)
+            .toString(2)
+    }
 
     companion object {
         fun fromJson(json: String): GoldenDocumentAnswers {
