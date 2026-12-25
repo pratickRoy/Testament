@@ -5,6 +5,7 @@ import com.tbd.testament.documents.SavingsAccountSchema
 import com.tbd.testament.documents.recognition.ExampleRecord
 import com.tbd.testament.documents.recognition.ExampleRecordSchema
 import com.tbd.testament.documents.recognition.RuleCandidateFinder
+import com.tbd.testament.documents.recognition.TestamentDocument
 import com.tbd.testament.documents.recognition.TestamentDocumentSchema
 import com.tbd.testament.documents.recognition.documentOfLines
 import kotlinx.coroutines.runBlocking
@@ -18,10 +19,10 @@ class GoldenTestCaseFormTest {
     private val schemasByDocumentType: Map<Class<*>, TestamentDocumentSchema<*>> =
         mapOf(ExampleRecord::class.java to ExampleRecordSchema, SavingsAccount::class.java to SavingsAccountSchema)
 
-    /** The form for [documentTypeName] after the rule finder reads [lines]. */
-    private fun formOf(documentTypeName: String?, vararg lines: String): GoldenTestCaseForm {
+    /** The form for [documentType] after the rule finder reads [lines]. */
+    private fun formOf(documentType: Class<out TestamentDocument>?, vararg lines: String): GoldenTestCaseForm {
         val candidates = runBlocking { RuleCandidateFinder(schemasByDocumentType).find(documentOfLines(*lines)) }
-        return GoldenTestCaseForm.of(schemasByDocumentType, candidates, documentTypeName)
+        return GoldenTestCaseForm.of(schemasByDocumentType, candidates, documentType)
     }
 
     private fun GoldenTestCaseForm.choose(path: String, choice: GoldenFieldChoice) =
@@ -31,12 +32,12 @@ class GoldenTestCaseFormTest {
 
     @Test
     fun offersEveryDocumentType() {
-        assertEquals(listOf("ExampleRecord", "SavingsAccount"), formOf(null, "anything").documentTypeNames)
+        assertEquals(listOf(ExampleRecord::class.java, SavingsAccount::class.java), formOf(null, "anything").documentTypes)
     }
 
     @Test
     fun listsTheTypesFieldsWithTheirOptionsAndChoosesTheStrongest() {
-        val form = formOf("ExampleRecord", "Title: Passbook", "PIN: 560034", "PIN: 400001")
+        val form = formOf(ExampleRecord::class.java, "Title: Passbook", "PIN: 560034", "PIN: 400001")
 
         assertEquals(
             listOf(
@@ -55,7 +56,7 @@ class GoldenTestCaseFormTest {
     @Test
     fun offersWhatTheFieldsFoundEvenWhenTheScorerRejectedTheType() {
         // No balance, so FullMatchScorer rejects the savings account, but the account number was still found
-        val form = formOf("SavingsAccount", "Axis Bank", "Account No: 912010012345678")
+        val form = formOf(SavingsAccount::class.java, "Axis Bank", "Account No: 912010012345678")
 
         assertEquals(listOf("912010012345678"), form.field("account.number").options.map { it.value })
         assertEquals(GoldenFieldChoice.TypedValue(""), form.field("account.currentBalance").choice)
@@ -68,14 +69,14 @@ class GoldenTestCaseFormTest {
 
     @Test
     fun amountsAreOfferedAsPlainDigits() {
-        val form = formOf("SavingsAccount", "Axis Bank", "Account No: 912010012345678", "Closing Balance: 1,00,000.00")
+        val form = formOf(SavingsAccount::class.java, "Axis Bank", "Account No: 912010012345678", "Closing Balance: 1,00,000.00")
 
         assertEquals(listOf("100000.00"), form.field("account.currentBalance").options.map { it.value })
     }
 
     @Test
     fun answersHoldOnlyQasValues() {
-        val form = formOf("ExampleRecord", "Title: Passbook", "Name: Asha", "PIN: 560034", "PIN: 400001")
+        val form = formOf(ExampleRecord::class.java, "Title: Passbook", "Name: Asha", "PIN: 560034", "PIN: 400001")
             .choose("title", GoldenFieldChoice.TypedValue(" Statement "))
             .choose("holder.name", GoldenFieldChoice.NotOnDocument)
             .choose("holder.address.pinCode", GoldenFieldChoice.FoundValue("400001"))
@@ -88,7 +89,7 @@ class GoldenTestCaseFormTest {
 
     @Test
     fun isIncompleteWhileATypedValueIsBlank() {
-        val form = formOf("ExampleRecord", "Title: Passbook", "PIN: 560034")
+        val form = formOf(ExampleRecord::class.java, "Title: Passbook", "PIN: 560034")
 
         assertFalse(form.isComplete)
         assertTrue(form.choose("holder.name", GoldenFieldChoice.TypedValue("Asha")).isComplete)
