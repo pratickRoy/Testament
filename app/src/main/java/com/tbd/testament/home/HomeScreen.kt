@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -32,17 +33,25 @@ import com.tbd.testament.authentication.AuthenticationViewModel
 import com.tbd.testament.documents.DocumentStep
 import com.tbd.testament.documents.DocumentViewModel
 import com.tbd.testament.documents.SavingsAccount
+import com.tbd.testament.documents.golden.GoldenTestCaseScreen
+import com.tbd.testament.documents.golden.GoldenTestCaseStep
+import com.tbd.testament.documents.golden.GoldenTestCaseViewModel
+import com.tbd.testament.documents.golden.goldenTestCaseShareIntent
 import java.text.NumberFormat
 import java.util.Locale
 
 private val DOCUMENT_MIME_TYPES = arrayOf("application/pdf", "image/*")
 
-/** Connects the home destination to session state, the sign-out action, and document recognition. */
+/**
+ * Connects the home destination to session state, the sign-out action, document recognition, and saving a read
+ * document as a golden test case.
+ */
 @Composable
 fun HomeRoute(
     authenticationViewModel: AuthenticationViewModel,
     onSignedOut: () -> Unit,
     documentViewModel: DocumentViewModel = hiltViewModel(),
+    goldenTestCaseViewModel: GoldenTestCaseViewModel = hiltViewModel(),
 ) {
     val authenticationState by authenticationViewModel.state.collectAsStateWithLifecycle()
     val signedIn = authenticationState.step as? AuthenticationStep.Authenticated
@@ -56,8 +65,29 @@ fun HomeRoute(
         if (pickedUri != null) documentViewModel.readDocument(pickedUri)
     }
 
+    val goldenTestCaseState by goldenTestCaseViewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val shareTitle = stringResource(R.string.golden_test_case_share_title)
+    LaunchedEffect(goldenTestCaseState.step) {
+        val sharing = goldenTestCaseState.step as? GoldenTestCaseStep.Sharing ?: return@LaunchedEffect
+        context.startActivity(goldenTestCaseShareIntent(sharing.caseFiles, shareTitle))
+        goldenTestCaseViewModel.close()
+    }
+
     if (signedIn == null) return
 
+    if (goldenTestCaseState.step is GoldenTestCaseStep.Editing) {
+        GoldenTestCaseScreen(
+            state = goldenTestCaseState,
+            onChooseDocumentType = goldenTestCaseViewModel::chooseDocumentType,
+            onChooseField = goldenTestCaseViewModel::chooseField,
+            onShare = goldenTestCaseViewModel::share,
+            onClose = goldenTestCaseViewModel::close,
+        )
+        return
+    }
+
+    val lastReadDocument = documentState.lastReadDocument
     HomeScreen(
         userEmail = signedIn.email,
         documentStep = documentState.step,
@@ -66,6 +96,7 @@ fun HomeRoute(
         isSigningOut = authenticationState.isLoading,
         signOutErrorMessage = authenticationState.exception?.let { stringResource(it.errorCode.messageResource) },
         onUploadDocument = { documentPicker.launch(DOCUMENT_MIME_TYPES) },
+        onSaveTestCase = lastReadDocument?.let { { goldenTestCaseViewModel.open(it) } },
         onSignOut = authenticationViewModel::signOut,
     )
 }
@@ -79,6 +110,7 @@ fun HomeScreen(
     isSigningOut: Boolean,
     signOutErrorMessage: String?,
     onUploadDocument: () -> Unit,
+    onSaveTestCase: (() -> Unit)?,
     onSignOut: () -> Unit,
 ) {
     Column(
@@ -106,7 +138,16 @@ fun HomeScreen(
             }
             documentErrorMessage != null ->
                 Text(documentErrorMessage, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-            else -> DocumentResult(documentStep)
+            else -> {
+                DocumentResult(documentStep)
+                // Once a document has been read
+                if (onSaveTestCase != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(onClick = onSaveTestCase) {
+                        Text(stringResource(R.string.home_save_test_case))
+                    }
+                }
+            }
         }
         Spacer(modifier = Modifier.height(24.dp))
         OutlinedButton(onClick = onSignOut, enabled = !isSigningOut) {

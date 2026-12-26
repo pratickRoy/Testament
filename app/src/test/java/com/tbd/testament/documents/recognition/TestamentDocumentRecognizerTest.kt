@@ -24,9 +24,11 @@ class TestamentDocumentRecognizerTest {
         }
     }
 
-    private fun recognize(vararg finders: TestamentDocumentCandidateFinder) = runBlocking {
-        TestamentDocumentRecognizer(finders.toList()).findCandidates(documentOfLines("anything"))
+    private fun recognition(vararg finders: TestamentDocumentCandidateFinder) = runBlocking {
+        TestamentDocumentRecognizer(finders.toList()).recognize(documentOfLines("anything"))
     }
+
+    private fun recognize(vararg finders: TestamentDocumentCandidateFinder) = recognition(*finders).pickedCandidates
 
     @Test
     fun keepsOnlyTheTopScoringCandidate() {
@@ -64,6 +66,14 @@ class TestamentDocumentRecognizerTest {
 
         assertEquals(listOf(fromSecondFinder), recognize(FixedFinder(), FixedFinder(fromSecondFinder), thirdFinder))
         assertEquals(0, thirdFinder.timesAsked)
+    }
+
+    @Test
+    fun keepsEveryCandidateFromEveryFinderThatRan() {
+        val rejected = FixedScoreCandidate(null)
+        val fromSecondFinder = FixedScoreCandidate(1.0)
+
+        assertEquals(listOf(rejected, fromSecondFinder), recognition(FixedFinder(rejected), FixedFinder(fromSecondFinder), FixedFinder(FixedScoreCandidate(5.0))).everyCandidate)
     }
 
     @Test

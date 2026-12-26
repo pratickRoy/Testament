@@ -28,18 +28,19 @@ class DocumentViewModel @Inject constructor(
     fun readDocument(documentUri: Uri) {
         // A newer pick replaces whatever is still being read
         readJob?.cancel()
-        mutableState.update { it.loading() }
+        mutableState.update { it.loading().copy(lastReadDocument = null) }
         readJob = viewModelScope.launch {
             try {
                 val document = documentReader.read(documentUri)
-                val candidates = documentRecognizer.findCandidates(document)
+                val recognition = documentRecognizer.recognize(document)
+                val candidates = recognition.pickedCandidates
                 val recognizedDocument = candidates.singleOrNull()?.resolve()
                 val step = when {
                     recognizedDocument != null -> DocumentStep.DocumentRecognized(document.name, recognizedDocument)
                     candidates.isEmpty() -> DocumentStep.DocumentUnrecognized(document.name)
                     else -> DocumentStep.DocumentNeedsChoice(document.name, candidates)
                 }
-                mutableState.update { it.moveTo(step) }
+                mutableState.update { it.moveTo(step).copy(lastReadDocument = LastReadDocument(documentUri, recognition)) }
             } catch (exception: TestamentException) {
                 mutableState.update { it.exception(exception) }
             }

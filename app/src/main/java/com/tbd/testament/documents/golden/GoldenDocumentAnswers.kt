@@ -17,7 +17,7 @@ import org.json.JSONObject
  * ```
  *
  * `documentType` is null for a document that matches no type. Fields are keyed by their schema path, and a null
- * value means the field isn't on the document. Written by [toJson] for the debug build's "Save as test case" form,
+ * value means the field isn't on the document. Written by [toJson] for the "Save as test case" form,
  * and read by GoldenDocumentTest.
  */
 data class GoldenDocumentAnswers(val documentTypeName: String?, val fieldValuesByPath: Map<String, String?>) {
