@@ -1,5 +1,7 @@
 package com.tbd.testament.home
 
+import android.content.Intent
+import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,9 +67,11 @@ fun HomeRoute(
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pickedUri ->
         if (pickedUri != null) documentViewModel.readDocument(pickedUri)
     }
+    val photoTaker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), documentViewModel::photoTaken)
 
     val goldenTestCaseState by goldenTestCaseViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val canTakePhotos = remember { Intent(MediaStore.ACTION_IMAGE_CAPTURE).resolveActivity(context.packageManager) != null }
     val shareTitle = stringResource(R.string.golden_test_case_share_title)
     LaunchedEffect(goldenTestCaseState.step) {
         val sharing = goldenTestCaseState.step as? GoldenTestCaseStep.Sharing ?: return@LaunchedEffect
@@ -96,6 +101,7 @@ fun HomeRoute(
         isSigningOut = authenticationState.isLoading,
         signOutErrorMessage = authenticationState.exception?.let { stringResource(it.errorCode.messageResource) },
         onUploadDocument = { documentPicker.launch(DOCUMENT_MIME_TYPES) },
+        onTakePhoto = if (canTakePhotos) { { photoTaker.launch(documentViewModel.newPhotoUri()) } } else null,
         onSaveTestCase = lastReadDocument?.let { { goldenTestCaseViewModel.open(it) } },
         onSignOut = authenticationViewModel::signOut,
     )
@@ -110,6 +116,7 @@ fun HomeScreen(
     isSigningOut: Boolean,
     signOutErrorMessage: String?,
     onUploadDocument: () -> Unit,
+    onTakePhoto: (() -> Unit)?,
     onSaveTestCase: (() -> Unit)?,
     onSignOut: () -> Unit,
 ) {
@@ -129,6 +136,13 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(24.dp))
         Button(onClick = onUploadDocument, enabled = !isReadingDocument) {
             Text(stringResource(R.string.home_upload_document))
+        }
+        // Only when a camera app can take the photo
+        if (onTakePhoto != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(onClick = onTakePhoto, enabled = !isReadingDocument) {
+                Text(stringResource(R.string.home_take_photo))
+            }
         }
         Spacer(modifier = Modifier.height(16.dp))
         when {

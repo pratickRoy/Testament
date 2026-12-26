@@ -2,6 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Lets the app see whether a camera app can take a photo of a document -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".TestamentApplication"
         android:allowBackup="true"
@@ -33,15 +40,15 @@
                     android:pathPrefix="/__/auth/links" />
             </intent-filter>
         </activity>
-        <!-- Shares golden test cases from the "Save as test case" form -->
+        <!-- Hands the app's own files to other apps: document photos to the camera, golden test cases to Drive -->
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.golden-test-cases"
+            android:authorities="${applicationId}.shared-files"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/golden_test_case_paths" />
+                android:resource="@xml/shared_file_paths" />
         </provider>
     </application>
 

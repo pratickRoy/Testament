@@ -18,12 +18,24 @@ import javax.inject.Inject
 class DocumentViewModel @Inject constructor(
     private val documentReader: DocumentReader,
     private val documentRecognizer: TestamentDocumentRecognizer,
+    private val documentPhotoFileCreator: DocumentPhotoFileCreator,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(DocumentState())
     val state: StateFlow<DocumentState> = mutableState.asStateFlow()
 
     private var readJob: Job? = null
+    private var pendingPhotoUri: Uri? = null
+
+    /** A new file for the camera app to save a photo into; [photoTaken] then reads it. */
+    fun newPhotoUri(): Uri = documentPhotoFileCreator.create().also { pendingPhotoUri = it }
+
+    /** Reads the photo the camera app saved, unless it was cancelled. */
+    fun photoTaken(taken: Boolean) {
+        val photoUri = pendingPhotoUri ?: return
+        pendingPhotoUri = null
+        if (taken) readDocument(photoUri)
+    }
 
     fun readDocument(documentUri: Uri) {
         // A newer pick replaces whatever is still being read

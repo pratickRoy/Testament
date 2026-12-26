@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import com.tbd.testament.sharedFilesAuthority
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,7 +38,7 @@ class GoldenTestCaseWriter @Inject constructor(
         val input = context.contentResolver.openInputStream(documentUri) ?: throw IOException("Document stream unavailable")
         input.use { source -> documentFile.outputStream().use { source.copyTo(it) } }
         val answersFile = File(folder, "$caseName.answers.json").apply { writeText(answers.toJson()) }
-        listOf(documentFile, answersFile).map { FileProvider.getUriForFile(context, "${context.packageName}.golden-test-cases", it) }
+        listOf(documentFile, answersFile).map { FileProvider.getUriForFile(context, context.sharedFilesAuthority, it) }
     }
 }
 

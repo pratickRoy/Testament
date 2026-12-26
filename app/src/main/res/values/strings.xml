@@ -11,6 +11,7 @@
     <string name="home_signed_in_as">Signed in as %1$s</string>
     <string name="home_sign_out">Sign out</string>
     <string name="home_upload_document">Upload document</string>
+    <string name="home_take_photo">Take a photo</string>
     <string name="home_reading_document">Reading document…</string>
     <string name="home_document_needs_choice">%1$s could be more than one thing. Choosing between them isn\'t supported yet.</string>
     <string name="home_document_unrecognized">%1$s doesn\'t match a supported document yet.</string>
