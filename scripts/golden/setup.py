@@ -55,9 +55,10 @@ def folder_identifier(folder):
     return identifier
 
 
-def drive_request(token, path, *, parameters=None, metadata=None):
+def drive_request(token, project, path, *, parameters=None, metadata=None):
+    """Calls Drive as the signed-in owner, charging the quota to [project] rather than gcloud's shared one."""
     address = f"{DRIVE_API}/{path}" + ("?" + urlencode(parameters) if parameters else "")
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {token}", "x-goog-user-project": project}
     data = None
     if metadata is not None:
         headers["Content-Type"] = "application/json"
@@ -66,12 +67,16 @@ def drive_request(token, path, *, parameters=None, metadata=None):
         with urlopen(Request(address, data=data, headers=headers, method="POST" if data else "GET"), timeout=60) as response:
             return json.load(response)
     except HTTPError as exception:
-        if exception.code == 403:
+        error = json.loads(exception.read() or b"{}").get("error", {})
+        reasons = {item.get("reason") for item in error.get("errors", [])}
+        if exception.code == 403 and reasons & {"rateLimitExceeded", "userRateLimitExceeded"}:
+            raise SystemExit("Drive is rate limiting these requests. Wait a minute and run the setup again.") from None
+        if exception.code == 403 and reasons & {"insufficientPermissions", "forbidden", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}:
             raise SystemExit("Drive refused access. Sign in as the folder's owner with "
                              "`gcloud auth login --enable-gdrive-access`.") from None
         if exception.code == 404:
             raise SystemExit("Drive can't find the folder, or the signed-in account can't see it.") from None
-        raise SystemExit(f"Drive returned HTTP {exception.code} for {path}.") from None
+        raise SystemExit(f"Drive returned HTTP {exception.code} for {path}: {error.get('message', 'no details')}") from None
 
 
 def enable_drive_api(project):
@@ -105,13 +110,13 @@ def service_account_key(project, email, key_file):
     print(f"Saved a new key for {email} to {key_file}", flush=True)
 
 
-def share_folder(token, identifier, email, role, *, notify):
+def share_folder(token, project, identifier, email, role, *, notify):
     """Adds [email] to the folder with [role] unless it already has access."""
-    permissions = drive_request(token, f"files/{identifier}/permissions",
+    permissions = drive_request(token, project, f"files/{identifier}/permissions",
                                 parameters={"fields": "permissions(emailAddress,role)", "supportsAllDrives": "true"})
     if any(permission.get("emailAddress", "").lower() == email.lower() for permission in permissions.get("permissions", [])):
         return
-    drive_request(token, f"files/{identifier}/permissions",
+    drive_request(token, project, f"files/{identifier}/permissions",
                   parameters={"sendNotificationEmail": str(notify).lower(), "supportsAllDrives": "true"},
                   metadata={"type": "user", "role": role, "emailAddress": email})
     print(f"Shared the folder with {email} as {role}", flush=True)
@@ -135,17 +140,18 @@ def main():
 
     identifier = folder_identifier(arguments.folder)
     project = json.loads((REPOSITORY_ROOT / "firebase/.firebaserc").read_text())["projects"]["default"]
+    # Drive calls are charged to the project, so its Drive API must be on before the first one
+    enable_drive_api(project)
     token = gcloud("auth", "print-access-token").strip()
-    folder = drive_request(token, f"files/{identifier}", parameters={"fields": "name,mimeType", "supportsAllDrives": "true"})
+    folder = drive_request(token, project, f"files/{identifier}", parameters={"fields": "name,mimeType", "supportsAllDrives": "true"})
     if folder["mimeType"] != "application/vnd.google-apps.folder":
         parser.error(f"{arguments.folder} is a file, not a folder.")
 
-    enable_drive_api(project)
     email = service_account(project)
     service_account_key(project, email, directory / "reader-key.json")
-    share_folder(token, identifier, email, "reader", notify=False)
+    share_folder(token, project, identifier, email, "reader", notify=False)
     for writer in arguments.writer:
-        share_folder(token, identifier, writer.strip(), "writer", notify=True)
+        share_folder(token, project, identifier, writer.strip(), "writer", notify=True)
     write_state(directory / "folder-id", identifier + "\n")
     print(f"The golden document check can read \"{folder['name']}\". Its key and folder ID are in {directory}.", flush=True)
 
