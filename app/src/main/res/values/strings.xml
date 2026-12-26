@@ -33,7 +33,7 @@
     <string name="golden_test_case_option_found_by">Score %1$.2f · %2$s</string>
     <string name="golden_test_case_typed_value">Something else</string>
     <string name="golden_test_case_typed_value_label">Right value</string>
-    <string name="golden_test_case_typed_value_hint">As written on the document; amounts as plain digits, e.g. 1250.50</string>
+    <string name="golden_test_case_typed_value_hint">As written on the document, e.g. 1,00,000.50</string>
     <string name="golden_test_case_not_on_document">Not on this document</string>
     <string name="golden_test_case_share">Share test case</string>
     <string name="golden_test_case_cancel">Cancel</string>
