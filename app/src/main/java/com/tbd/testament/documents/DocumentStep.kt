@@ -1,5 +1,6 @@
 package com.tbd.testament.documents
 
+import android.net.Uri
 import com.tbd.testament.TestamentStep
 import com.tbd.testament.documents.recognition.TestamentDocument
 import com.tbd.testament.documents.recognition.TestamentDocumentCandidate
@@ -7,6 +8,9 @@ import com.tbd.testament.documents.recognition.TestamentDocumentCandidate
 sealed interface DocumentStep : TestamentStep {
     /** Ask the user to pick a document. */
     data object ChooseDocument : DocumentStep
+
+    /** The user is photographing a document's pages, in order; Done reads them as one document. */
+    data class TakingPhotos(val photoUris: List<Uri>) : DocumentStep
 
     /** Text was read, but no document type matched it. */
     data class DocumentUnrecognized(val documentName: String) : DocumentStep

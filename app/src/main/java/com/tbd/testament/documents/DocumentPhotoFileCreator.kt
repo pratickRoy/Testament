@@ -12,21 +12,27 @@ import java.util.Locale
 import javax.inject.Inject
 
 // Matches the FileProvider's cache path in the manifest
-private const val PHOTOS_FOLDER = "document-photos"
+internal const val PHOTOS_FOLDER = "document-photos"
 
 /**
- * Creates the file a camera app saves a photo of a document into, replacing the previous photo so the cache holds
- * at most one. The photo is then read like any picked image.
+ * Creates the files a camera app saves photos of a document's pages into. The photos of one document stay until
+ * [deleteAll] starts the next, so the cache holds at most one document's photos.
  */
 class DocumentPhotoFileCreator @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
 
-    /** An empty `photo-<time>.jpg` the camera app can write to. */
+    private val folder get() = File(context.cacheDir, PHOTOS_FOLDER)
+
+    /** An empty `photo-<time>.jpg` the camera app can write one page to. */
     fun create(): Uri {
-        val folder = File(context.cacheDir, PHOTOS_FOLDER).apply { deleteRecursively(); mkdirs() }
-        val photo = File(folder, "photo-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date()) + ".jpg")
+        folder.mkdirs()
+        val photo = File(folder, "photo-" + SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date()) + ".jpg")
         photo.createNewFile()
         return FileProvider.getUriForFile(context, context.sharedFilesAuthority, photo)
+    }
+
+    fun deleteAll() {
+        folder.deleteRecursively()
     }
 }

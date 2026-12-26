@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tbd.testament.R
 import com.tbd.testament.authentication.AuthenticationStep
 import com.tbd.testament.authentication.AuthenticationViewModel
+import com.tbd.testament.documents.DocumentPhotosScreen
 import com.tbd.testament.documents.DocumentStep
 import com.tbd.testament.documents.DocumentViewModel
 import com.tbd.testament.documents.SavingsAccount
@@ -80,6 +81,18 @@ fun HomeRoute(
     }
 
     if (signedIn == null) return
+
+    val takingPhotos = documentState.step as? DocumentStep.TakingPhotos
+    if (takingPhotos != null) {
+        DocumentPhotosScreen(
+            photoUris = takingPhotos.photoUris,
+            onAddPage = { photoTaker.launch(documentViewModel.newPhotoUri()) },
+            onRemovePage = documentViewModel::removePhoto,
+            onDone = documentViewModel::finishPhotos,
+            onCancel = documentViewModel::cancelPhotos,
+        )
+        return
+    }
 
     if (goldenTestCaseState.step is GoldenTestCaseStep.Editing) {
         GoldenTestCaseScreen(
@@ -176,7 +189,8 @@ fun HomeScreen(
 @Composable
 private fun DocumentResult(documentStep: DocumentStep) {
     when (documentStep) {
-        DocumentStep.ChooseDocument -> Unit
+        // The photos have their own screen
+        DocumentStep.ChooseDocument, is DocumentStep.TakingPhotos -> Unit
         is DocumentStep.DocumentUnrecognized ->
             Text(stringResource(R.string.home_document_unrecognized, documentStep.documentName), textAlign = TextAlign.Center)
         // Choosing between candidates comes later
