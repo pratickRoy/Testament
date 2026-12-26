@@ -139,7 +139,9 @@ class GoldenDocumentDiagnoser {
         }
     }
 
-    // Amounts compare by value, so "1250.50" matches 1250.500
+    // Amounts compare by value, and QA may type them as the document prints them, so "1,250.50" and the Indian
+    // "1,00,000.00" match 1250.500 and 100000
     private fun isSameValue(foundValue: Any, answerValue: String): Boolean =
-        if (foundValue is BigDecimal) answerValue.toBigDecimalOrNull()?.compareTo(foundValue) == 0 else foundValue.toString() == answerValue
+        if (foundValue is BigDecimal) answerValue.replace(",", "").trim().toBigDecimalOrNull()?.compareTo(foundValue) == 0
+        else foundValue.toString() == answerValue
 }

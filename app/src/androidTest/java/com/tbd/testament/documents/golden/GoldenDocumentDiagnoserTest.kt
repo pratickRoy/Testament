@@ -55,6 +55,13 @@ class GoldenDocumentDiagnoserTest {
     }
 
     @Test
+    fun amountsMatchWithTheirDigitGrouping() {
+        assertEquals(GoldenFieldOutcome.Correct, fieldOutcome("1,250.50", option("1250.50".toBigDecimal(), 0.9)))
+        assertEquals(GoldenFieldOutcome.Correct, fieldOutcome("1,00,000.00", option("100000".toBigDecimal(), 0.9)))
+        assertEquals(GoldenFieldOutcome.Wrong, fieldOutcome("1,00,000.00", option("10000".toBigDecimal(), 0.9)))
+    }
+
+    @Test
     fun diagnosesFieldsOfATypeItsScorerRejected() {
         val rejected = savingsAccount(null, "account.number" to listOf(option("912010012345678", 0.9)), "account.currentBalance" to emptyList())
 
