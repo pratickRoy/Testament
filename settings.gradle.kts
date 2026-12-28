@@ -25,4 +25,5 @@ dependencyResolutionManagement {
 rootProject.name = "Testament"
 include(":app")
 include(":document-definition-processor")
+include(":recognition-pipeline")
  
