@@ -92,8 +92,8 @@ class PipelineEngineContractTest {
         val sameName = task(StepOf<Int, Int>("AddOne") { it + 10 })
 
         val repeated = assertThrows(IllegalArgumentException::class.java) { sequence("Calculate", addOne then sameName) }
-        val slashed = assertThrows(IllegalArgumentException::class.java) { sequence("Calculate/Twice", chainOf(addOne)) }
-        val blank = assertThrows(IllegalArgumentException::class.java) { sequence(" ", chainOf(addOne)) }
+        val slashed = assertThrows(IllegalArgumentException::class.java) { sequence("Calculate/Twice", addOne) }
+        val blank = assertThrows(IllegalArgumentException::class.java) { sequence(" ", addOne) }
 
         assertEquals("Calculate has more than one step named AddOne", repeated.message)
         assertEquals("Calculate/Twice in Calculate/Twice contains '/', which separates a path's names", slashed.message)
@@ -125,7 +125,7 @@ class PipelineEngineContractTest {
         runBlocking {
             val run = launch {
                 try {
-                    runner.run(sequence("Waiting", chainOf(waiting)), 0)
+                    runner.run(sequence("Waiting", waiting), 0)
                 } catch (exception: CancellationException) {
                     cancelled = true
                     throw exception

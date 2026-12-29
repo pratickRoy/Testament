@@ -67,6 +67,9 @@ fun <I, O> task(step: Step<I, O>): PipelineNode<I, O> = TaskNode(step)
 fun <I, O> sequence(name: String, chain: PipelineChain<I, O>): PipelineNode<I, O> =
     SequenceNode(name, chain).also { requireWellFormed(it) }
 
+/** A sequence of one node, for when it needs a name of its own in the path. */
+fun <I, O> sequence(name: String, node: PipelineNode<I, O>): PipelineNode<I, O> = sequence(name, PipelineChain(listOf(node)))
+
 fun <I, O> parallel(name: String, branches: List<PipelineNode<I, O>>): PipelineNode<I, List<O>> =
     ParallelNode(name, branches).also { requireWellFormed(it) }
 
@@ -96,6 +99,3 @@ private fun requireWellFormed(root: PipelineNode<*, *>) {
 infix fun <I, M, O> PipelineNode<I, M>.then(next: PipelineNode<M, O>): PipelineChain<I, O> = PipelineChain(listOf(this, next))
 
 infix fun <I, M, O> PipelineChain<I, M>.then(next: PipelineNode<M, O>): PipelineChain<I, O> = PipelineChain(nodes + next)
-
-/** A single node as a chain, for a sequence of one. */
-fun <I, O> chainOf(node: PipelineNode<I, O>): PipelineChain<I, O> = PipelineChain(listOf(node))
