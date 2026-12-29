@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,6 +28,7 @@ class PipelineEngineContractTest {
 
     private val addOne = task(StepOf<Int, Int>("AddOne") { log("adding one to $it"); it + 1 })
     private val double = task(StepOf<Int, Int>("Double") { it * 2 })
+    private val triple = task(StepOf<Int, Int>("Triple") { it * 3 })
     private val describe = task(StepOf<Int, String>("Describe") { "result $it" })
 
     @Test
@@ -39,9 +41,9 @@ class PipelineEngineContractTest {
         assertEquals(
             listOf("Calculate" to StepStatus.Succeeded, "Calculate/AddOne" to StepStatus.Succeeded,
                 "Calculate/Double" to StepStatus.Succeeded, "Calculate/Describe" to StepStatus.Succeeded),
-            execution.records.map { it.path to it.status },
+            execution.history.withDescendants().map { it.path to it.status },
         )
-        val addOneRecord = execution.records.single { it.name == "AddOne" }
+        val addOneRecord = execution.history.withDescendants().single { it.name == "AddOne" }
         assertEquals(listOf(3, 4, listOf("adding one to 3")), listOf(addOneRecord.input, addOneRecord.output, addOneRecord.logs))
         assertEquals(8, execution.outputOf(double))
     }
@@ -68,9 +70,9 @@ class PipelineEngineContractTest {
 
         val execution = run(pipeline, 1)
 
-        assertFalse(execution.succeeded)
+        assertFalse(execution.isSuccessful)
         assertEquals("bad input 2", execution.failure?.message)
-        val statusesByPath = execution.records.associate { it.path to it.status }
+        val statusesByPath = execution.history.withDescendants().associate { it.path to it.status }
         assertEquals(StepStatus.Failed, statusesByPath["Calculate/Branches/FailingBranch/Fail"])
         assertEquals(StepStatus.NotRun, statusesByPath["Calculate/Branches/FailingBranch/Double"])
         assertEquals(StepStatus.Cancelled, statusesByPath["Calculate/Branches/Slow"])
@@ -79,22 +81,35 @@ class PipelineEngineContractTest {
     }
 
     @Test
-    fun aNodeUsedInSeveralPlacesHasAnOutputForEach() {
-        val execution = run(sequence("Twice", addOne then addOne), 0)
+    fun aNodeCanBeUsedOnlyOnceInAGraph() {
+        val error = assertThrows(IllegalArgumentException::class.java) { sequence("Twice", addOne then addOne) }
 
-        assertEquals(listOf(1, 2), execution.outputsOf(addOne))
+        assertEquals("AddOne is used more than once in Twice; give each place its own node", error.message)
+    }
+
+    @Test
+    fun everyPathIsUnique() {
+        val sameName = task(StepOf<Int, Int>("AddOne") { it + 10 })
+
+        val repeated = assertThrows(IllegalArgumentException::class.java) { sequence("Calculate", addOne then sameName) }
+        val slashed = assertThrows(IllegalArgumentException::class.java) { sequence("Calculate/Twice", chainOf(addOne)) }
+        val blank = assertThrows(IllegalArgumentException::class.java) { sequence(" ", chainOf(addOne)) }
+
+        assertEquals("Calculate has more than one step named AddOne", repeated.message)
+        assertEquals("Calculate/Twice in Calculate/Twice contains '/', which separates a path's names", slashed.message)
+        assertEquals("A node in   has a blank name", blank.message)
     }
 
     @Test
     fun theGraphCanBeReadWithoutRunningIt() {
-        val pipeline = sequence("Calculate", addOne then parallel("Branches", listOf(double, addOne)))
+        val pipeline = sequence("Calculate", addOne then parallel("Branches", listOf(double, triple)))
 
         assertEquals(
             NodeDescription("Calculate", NodeKind.Sequence, listOf(
                 NodeDescription("AddOne", NodeKind.Task, emptyList()),
                 NodeDescription("Branches", NodeKind.Parallel, listOf(
                     NodeDescription("Double", NodeKind.Task, emptyList()),
-                    NodeDescription("AddOne", NodeKind.Task, emptyList()),
+                    NodeDescription("Triple", NodeKind.Task, emptyList()),
                 )),
             )),
             pipeline.describe(),

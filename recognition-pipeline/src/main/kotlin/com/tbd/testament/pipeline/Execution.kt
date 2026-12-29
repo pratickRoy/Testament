@@ -9,9 +9,9 @@ import java.time.Instant
  */
 class Execution<O> internal constructor(
     private val result: Result<O>,
-    val history: StepRecord,
+    internal val history: StepRecord,
 ) {
-    val succeeded get() = result.isSuccess
+    val isSuccessful get() = result.isSuccess
 
     /** The pipeline's output; throws the step's failure if the run failed. */
     val output: O get() = result.getOrThrow()
@@ -19,18 +19,21 @@ class Execution<O> internal constructor(
     val failure: Throwable? get() = result.exceptionOrNull()
 
     /** Every record in the run, depth first, the whole pipeline's first. */
-    val records: List<StepRecord> get() = history.withDescendants()
+    private val records: List<StepRecord> get() = history.withDescendants()
 
-    /** The output of each run of [node], in the order they ran; a node reused in several places runs once per place. */
+    /**
+     * The output of [node], an intermediate step's included, e.g. a candidate a later step filtered out. Throws if the
+     * node didn't succeed in this run; its record says why.
+     */
     @Suppress("UNCHECKED_CAST")
-    fun <T> outputsOf(node: PipelineNode<*, T>): List<T> =
-        records.filter { it.node === node && it.status == StepStatus.Succeeded }.map { it.output as T }
-
-    /** The output of [node], which must have run successfully exactly once. */
-    fun <T> outputOf(node: PipelineNode<*, T>): T = outputsOf(node).single()
+    internal fun <T> outputOf(node: PipelineNode<*, T>): T {
+        val record = records.single { it.node === node }
+        check(record.status == StepStatus.Succeeded) { "${record.path} didn't succeed: ${record.status}" }
+        return record.output as T
+    }
 }
 
-enum class StepStatus {
+internal enum class StepStatus {
     Succeeded,
     Failed,
 
@@ -45,7 +48,7 @@ enum class StepStatus {
  * What one node did in a run. [path] names it from the top, e.g. `RecognizeDocument/CheckEachAssetType/SavingsAccount`,
  * and [children] are the records of the nodes inside a sequence or parallel.
  */
-data class StepRecord(
+internal data class StepRecord(
     val path: String,
     val name: String,
     val kind: NodeKind,
