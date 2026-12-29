@@ -1,27 +1,27 @@
-package com.tbd.testament.recognition.assets
+package com.tbd.testament.recognition.estateitems
 
 import com.tbd.testament.recognition.GenericBuildingBlocks
 
 /**
- * An asset the pipeline can recognize, e.g. a savings account: its fields, each with the rules that find it, and
+ * An estate item the pipeline can recognize, e.g. a savings account: its fields, each with the rules that find it, and
  * when a candidate counts as valid. Each definition becomes its own branch of the pipeline.
  */
-internal abstract class AssetDefinition(val name: String) {
+internal abstract class EstateItemDefinition(val name: String) {
 
-    /** Every field, in the order the asset declares them. */
-    abstract val fields: List<AssetField<*>>
+    /** Every field, in the order the estate item declares them. */
+    abstract val fields: List<EstateItemField<*>>
 
     /** Valid when every field has at least one candidate. */
-    open fun isValid(candidate: AssetCandidate): Boolean = fields.all { candidate.candidatesOf(it).isNotEmpty() }
+    open fun isValid(candidate: EstateItemCandidate): Boolean = fields.all { candidate.candidatesOf(it).isNotEmpty() }
 }
 
 /**
- * One value an asset needs, e.g. its bank name: the rules that can find it and the check a found value must pass.
+ * One value an estate item needs, e.g. its bank name: the rules that can find it and the check a found value must pass.
  *
- * @property path where the field sits in the asset, e.g. `account.number`; names its branch
+ * @property path where the field sits in the estate item, e.g. `account.number`; names its branch
  * @property pluralName what its steps are named after, e.g. `BankNames` for FindCandidateBankNames
  */
-internal class AssetField<T : Any>(
+internal class EstateItemField<T : Any>(
     val path: String,
     val pluralName: String,
     val rules: List<FieldRule<T>>,
@@ -43,21 +43,21 @@ internal data class FieldCandidate<T : Any>(val value: T, val score: Double, val
 
 internal data class RuleMatch(val ruleName: String, val score: Double)
 
-/** A field's candidates, strongest first, labelled with their field so the asset can read each field's back. */
-internal class RankedFieldCandidates(val field: AssetField<*>, val candidates: List<FieldCandidate<*>>) {
+/** A field's candidates, strongest first, labelled with their field so the estate item can read each field's back. */
+internal class RankedFieldCandidates(val field: EstateItemField<*>, val candidates: List<FieldCandidate<*>>) {
     override fun toString() = "${field.path}=$candidates"
 }
 
 /**
- * What one asset's rules found in a document: every field's ranked candidates and a score, the sum of each field's
+ * What one estate item's rules found in a document: every field's ranked candidates and a score, the sum of each field's
  * best candidate score, with a field that found nothing adding 0. Whether it's valid is decided by the next step.
  */
-internal class AssetCandidate(val asset: AssetDefinition, private val rankedFields: List<RankedFieldCandidates>, val score: Double) {
+internal class EstateItemCandidate(val estateItem: EstateItemDefinition, private val rankedFields: List<RankedFieldCandidates>, val score: Double) {
 
     // Safe as long as each field's candidates are labelled with that field, which is how they're ranked
     @Suppress("UNCHECKED_CAST")
-    fun <T : Any> candidatesOf(field: AssetField<T>): List<FieldCandidate<T>> =
+    fun <T : Any> candidatesOf(field: EstateItemField<T>): List<FieldCandidate<T>> =
         rankedFields.single { it.field === field }.candidates as List<FieldCandidate<T>>
 
-    override fun toString() = "${asset.name}(score=$score, " + rankedFields.joinToString { "${it.field.path}=${it.candidates.map { candidate -> candidate.value }}" } + ")"
+    override fun toString() = "${estateItem.name}(score=$score, " + rankedFields.joinToString { "${it.field.path}=${it.candidates.map { candidate -> candidate.value }}" } + ")"
 }

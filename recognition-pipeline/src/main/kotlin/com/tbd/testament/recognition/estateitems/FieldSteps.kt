@@ -1,18 +1,18 @@
-package com.tbd.testament.recognition.assets
+package com.tbd.testament.recognition.estateitems
 
 import com.tbd.testament.pipeline.Step
 import com.tbd.testament.pipeline.StepContext
 import com.tbd.testament.recognition.GenericBuildingBlocks
 
 /** Runs every rule of one field and returns everything they found, unfiltered. Named e.g. FindCandidateBankNames. */
-internal class CandidateValueFinder<T : Any>(private val field: AssetField<T>) : Step<GenericBuildingBlocks, List<FoundValue<T>>> {
+internal class CandidateValueFinder<T : Any>(private val field: EstateItemField<T>) : Step<GenericBuildingBlocks, List<FoundValue<T>>> {
     override val name = "FindCandidate${field.pluralName}"
 
     override suspend fun run(input: GenericBuildingBlocks, context: StepContext) = field.rules.flatMap { it.find(input) }
 }
 
 /** Drops values that fail the field's own check, e.g. an account number too short to be one. */
-internal class InvalidCandidateValueFilter<T : Any>(private val field: AssetField<T>) : Step<List<FoundValue<T>>, List<FoundValue<T>>> {
+internal class InvalidCandidateValueFilter<T : Any>(private val field: EstateItemField<T>) : Step<List<FoundValue<T>>, List<FoundValue<T>>> {
     override val name = "FilterInvalidCandidate${field.pluralName}"
 
     override suspend fun run(input: List<FoundValue<T>>, context: StepContext): List<FoundValue<T>> {
@@ -23,7 +23,7 @@ internal class InvalidCandidateValueFilter<T : Any>(private val field: AssetFiel
 }
 
 /** Makes one candidate per distinct value, keeping its best score and every rule that found it. */
-internal class DuplicateCandidateValueMerger<T : Any>(private val field: AssetField<T>) : Step<List<FoundValue<T>>, List<FieldCandidate<T>>> {
+internal class DuplicateCandidateValueMerger<T : Any>(private val field: EstateItemField<T>) : Step<List<FoundValue<T>>, List<FieldCandidate<T>>> {
     override val name = "MergeDuplicateCandidate${field.pluralName}"
 
     override suspend fun run(input: List<FoundValue<T>>, context: StepContext) =
@@ -34,7 +34,7 @@ internal class DuplicateCandidateValueMerger<T : Any>(private val field: AssetFi
 }
 
 /** Orders the field's candidates strongest first and labels them with their field. */
-internal class CandidateValueRanker<T : Any>(private val field: AssetField<T>) : Step<List<FieldCandidate<T>>, RankedFieldCandidates> {
+internal class CandidateValueRanker<T : Any>(private val field: EstateItemField<T>) : Step<List<FieldCandidate<T>>, RankedFieldCandidates> {
     override val name = "RankCandidate${field.pluralName}"
 
     override suspend fun run(input: List<FieldCandidate<T>>, context: StepContext) =

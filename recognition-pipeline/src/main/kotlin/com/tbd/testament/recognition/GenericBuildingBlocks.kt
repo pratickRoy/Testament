@@ -4,7 +4,7 @@ import com.tbd.testament.pipeline.Step
 import com.tbd.testament.pipeline.StepContext
 
 /**
- * Structure found in positioned text lines that means the same on any document, for every asset's rules to read.
+ * Structure found in positioned text lines that means the same on any document, for every estate item's rules to read.
  * For now only the lines themselves; regions, tables, label-value pairs and typed values come next.
  */
 internal data class GenericBuildingBlocks(val positionedTextLines: PositionedTextLines)
