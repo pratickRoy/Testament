@@ -3,21 +3,34 @@ package com.tbd.testament.recognition.estateitems
 import com.tbd.testament.pipeline.Step
 import com.tbd.testament.pipeline.StepContext
 
-/** Puts an estate item's ranked fields together as its candidate and scores it. Named e.g. FindSavingsAccountCandidate. */
-internal class EstateItemCandidateFinder(private val estateItem: EstateItemDefinition) : Step<List<RankedFieldCandidates>, EstateItemCandidate> {
+/**
+ * Puts an estate item's ranked fields together as its candidate and scores it with the pipeline's scoring rule. Named
+ * e.g. FindSavingsAccountCandidate.
+ */
+internal class EstateItemCandidateFinder(
+    private val estateItem: EstateItemDefinition,
+    private val scoringRule: EstateItemScoringRule,
+) : Step<List<RankedFieldCandidatesEntry>, EstateItemCandidate> {
     override val name = "Find${estateItem.name}Candidate"
 
-    override suspend fun run(input: List<RankedFieldCandidates>, context: StepContext) =
-        EstateItemCandidate(estateItem, input, score = input.sumOf { field -> field.candidates.firstOrNull()?.score ?: 0.0 })
+    override suspend fun run(input: List<RankedFieldCandidatesEntry>, context: StepContext): EstateItemCandidate {
+        val score = scoringRule.score(input)
+        context.log("scored $score with ${scoringRule::class.simpleName}")
+        return EstateItemCandidate(estateItem, input, score)
+    }
 }
 
-/** Keeps the candidate only if it passes its estate item's validity rule; a rejected one stays in the run's history. */
-internal class InvalidEstateItemCandidateFilter(private val estateItem: EstateItemDefinition) : Step<EstateItemCandidate, EstateItemCandidate?> {
+/** Keeps the candidate only if it passes the pipeline's validity rule; a rejected one stays in the run's history. */
+internal class InvalidEstateItemCandidateFilter(
+    estateItem: EstateItemDefinition,
+    private val validityRule: EstateItemValidityRule,
+) : Step<EstateItemCandidate, EstateItemCandidate?> {
     override val name = "FilterInvalid${estateItem.name}Candidate"
 
     override suspend fun run(input: EstateItemCandidate, context: StepContext): EstateItemCandidate? {
-        if (estateItem.isValid(input)) return input
-        context.log("rejected: ${estateItem.fields.filter { input.candidatesOf(it).isEmpty() }.joinToString { it.path }} found nothing")
+        val reasons = validityRule.reasonsInvalid(input)
+        if (reasons.isEmpty()) return input
+        context.log("rejected by ${validityRule::class.simpleName}: ${reasons.joinToString()}")
         return null
     }
 }

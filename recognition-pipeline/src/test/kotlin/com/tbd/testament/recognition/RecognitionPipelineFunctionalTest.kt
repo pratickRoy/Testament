@@ -5,6 +5,8 @@ import com.tbd.testament.pipeline.StepRecord
 import com.tbd.testament.recognition.estateitems.EstateItemCandidate
 import com.tbd.testament.recognition.estateitems.EstateItemDefinition
 import com.tbd.testament.recognition.estateitems.EstateItemField
+import com.tbd.testament.recognition.estateitems.EstateItemValidityRule
+import com.tbd.testament.recognition.estateitems.EveryFieldHasACandidate
 import com.tbd.testament.recognition.estateitems.FieldRule
 import com.tbd.testament.recognition.estateitems.FoundValue
 import kotlinx.coroutines.runBlocking
@@ -18,7 +20,13 @@ import org.junit.Test
  */
 class RecognitionPipelineFunctionalTest {
 
-    private class PipelineCase(val name: String, val lines: List<String>, val expectedEstateItems: List<ExpectedEstateItem>)
+    /** A document's lines and the estate items it should select; [validityRule] picks the pipeline's rule. */
+    private class PipelineCase(
+        val name: String,
+        val lines: List<String>,
+        val expectedEstateItems: List<ExpectedEstateItem>,
+        val validityRule: EstateItemValidityRule = EveryFieldHasACandidate,
+    )
 
     /** A selected estate item and each field's candidate values, strongest first. */
     private data class ExpectedEstateItem(val estateItemName: String, val candidateValuesByField: Map<String, List<Any>>)
@@ -63,6 +71,15 @@ class RecognitionPipelineFunctionalTest {
             ),
         ),
         PipelineCase("an empty document selects nothing", emptyList(), emptyList()),
+        PipelineCase(
+            "a pipeline with a different validity rule judges by that rule",
+            listOf("Name: Asha Rao"),
+            listOf(
+                ExpectedEstateItem("LibraryCard", mapOf("holderName" to listOf("Asha Rao"), "cardNumber" to emptyList())),
+                ExpectedEstateItem("MembershipCard", mapOf("holderName" to listOf("Asha Rao"), "memberNumber" to emptyList())),
+            ),
+            validityRule = { candidate -> if (candidate.score > 0) emptyList() else listOf("found nothing at all") },
+        ),
     )
 
     @Test
@@ -74,7 +91,7 @@ class RecognitionPipelineFunctionalTest {
 
     private fun failureOf(case: PipelineCase): String? {
         val recognizer = PositionedTextLineRecognizer { rawFile -> positionedTextLinesOf(rawFile.name, case.lines) }
-        val execution = runBlocking { PipelineRunner().run(recognitionPipeline(recognizer, listOf(LibraryCard, MembershipCard)), RawFile(case.name, "fixture")) }
+        val execution = runBlocking { PipelineRunner().run(recognitionPipeline(recognizer, listOf(LibraryCard, MembershipCard), case.validityRule), RawFile(case.name, "fixture")) }
         val selectedEstateItems = if (execution.isSuccessful) execution.output.map(::expectedEstateItemOf) else null
         if (selectedEstateItems == case.expectedEstateItems) return null
         return "${case.name}\n  expected ${case.expectedEstateItems}\n  selected ${selectedEstateItems ?: "nothing: ${execution.failure}"}\n" +
@@ -107,14 +124,14 @@ class RecognitionPipelineFunctionalTest {
     }
 
     private object LibraryCard : EstateItemDefinition("LibraryCard") {
-        val holderName = EstateItemField("holderName", "HolderNames", listOf(LabelledValueRule("Name", 0.9), LabelledValueRule("Card holder", 0.7)))
+        val holderName = EstateItemField("holderName", "HolderNames", listOf(LabelledValueRule("Name", 0.9), LabelledValueRule("Card holder", 0.7)), isValid = { true })
         val cardNumber = EstateItemField("cardNumber", "CardNumbers", listOf(LabelledValueRule("Card No", 0.8)), isValid = { it.length >= 5 })
         override val fields = listOf(holderName, cardNumber)
     }
 
     private object MembershipCard : EstateItemDefinition("MembershipCard") {
-        val holderName = EstateItemField("holderName", "HolderNames", listOf(LabelledValueRule("Name", 0.9)))
-        val memberNumber = EstateItemField("memberNumber", "MemberNumbers", listOf(LabelledValueRule("Member No", 0.6), LabelledValueRule("Membership No", 0.8)))
+        val holderName = EstateItemField("holderName", "HolderNames", listOf(LabelledValueRule("Name", 0.9)), isValid = { true })
+        val memberNumber = EstateItemField("memberNumber", "MemberNumbers", listOf(LabelledValueRule("Member No", 0.6), LabelledValueRule("Membership No", 0.8)), isValid = { true })
         override val fields = listOf(holderName, memberNumber)
     }
 }

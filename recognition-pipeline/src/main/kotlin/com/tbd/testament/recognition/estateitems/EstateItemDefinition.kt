@@ -3,16 +3,17 @@ package com.tbd.testament.recognition.estateitems
 import com.tbd.testament.recognition.GenericBuildingBlocks
 
 /**
- * An estate item the pipeline can recognize, e.g. a savings account: its fields, each with the rules that find it, and
- * when a candidate counts as valid. Each definition becomes its own branch of the pipeline.
+ * An estate item the pipeline can recognize, e.g. a savings account: its fields, each with the rules that find it.
+ * Each definition becomes its own branch of the pipeline.
  */
 internal abstract class EstateItemDefinition(val name: String) {
 
     /** Every field, in the order the estate item declares them. */
     abstract val fields: List<EstateItemField<*>>
 
-    /** Valid when every field has at least one candidate. */
-    open fun isValid(candidate: EstateItemCandidate): Boolean = fields.all { candidate.candidatesOf(it).isNotEmpty() }
+    // Validity and scoring are pipeline-wide rules, not per estate item (see EstateItemValidityRule and
+    // EstateItemScoringRule). If an edge case ever needs an item-specific rule, an open hook here is the place to
+    // consider it.
 }
 
 /**
@@ -25,7 +26,7 @@ internal class EstateItemField<T : Any>(
     val path: String,
     val pluralName: String,
     val rules: List<FieldRule<T>>,
-    val isValid: (T) -> Boolean = { true },
+    val isValid: (T) -> Boolean,
 )
 
 /** One way of finding a field's values in the building blocks. A new approach is a new implementation. */
@@ -43,16 +44,16 @@ internal data class FieldCandidate<T : Any>(val value: T, val score: Double, val
 
 internal data class RuleMatch(val ruleName: String, val score: Double)
 
-/** A field's candidates, strongest first, labelled with their field so the estate item can read each field's back. */
-internal class RankedFieldCandidates(val field: EstateItemField<*>, val candidates: List<FieldCandidate<*>>) {
+/** One field's entry in its estate item's candidates: the field, and its candidates strongest first. */
+internal class RankedFieldCandidatesEntry(val field: EstateItemField<*>, val candidates: List<FieldCandidate<*>>) {
     override fun toString() = "${field.path}=$candidates"
 }
 
 /**
- * What one estate item's rules found in a document: every field's ranked candidates and a score, the sum of each field's
- * best candidate score, with a field that found nothing adding 0. Whether it's valid is decided by the next step.
+ * What one estate item's rules found in a document: every field's ranked candidates, and a score from the pipeline's
+ * scoring rule. Whether it's valid is decided by the next step, with the pipeline's validity rule.
  */
-internal class EstateItemCandidate(val estateItem: EstateItemDefinition, private val rankedFields: List<RankedFieldCandidates>, val score: Double) {
+internal class EstateItemCandidate(val estateItem: EstateItemDefinition, private val rankedFields: List<RankedFieldCandidatesEntry>, val score: Double) {
 
     // Safe as long as each field's candidates are labelled with that field, which is how they're ranked
     @Suppress("UNCHECKED_CAST")

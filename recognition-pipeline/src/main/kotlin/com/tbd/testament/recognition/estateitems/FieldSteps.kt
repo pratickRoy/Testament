@@ -34,9 +34,9 @@ internal class DuplicateCandidateValueMerger<T : Any>(private val field: EstateI
 }
 
 /** Orders the field's candidates strongest first and labels them with their field. */
-internal class CandidateValueRanker<T : Any>(private val field: EstateItemField<T>) : Step<List<FieldCandidate<T>>, RankedFieldCandidates> {
+internal class CandidateValueRanker<T : Any>(private val field: EstateItemField<T>) : Step<List<FieldCandidate<T>>, RankedFieldCandidatesEntry> {
     override val name = "RankCandidate${field.pluralName}"
 
     override suspend fun run(input: List<FieldCandidate<T>>, context: StepContext) =
-        RankedFieldCandidates(field, input.sortedByDescending { it.score })
+        RankedFieldCandidatesEntry(field, input.sortedByDescending { it.score })
 }
