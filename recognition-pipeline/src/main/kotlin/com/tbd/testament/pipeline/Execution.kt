@@ -45,7 +45,7 @@ internal enum class StepStatus {
 }
 
 /**
- * What one node did in a run. [path] names it from the top, e.g. `RecognizeDocument/CheckEachAssetType/SavingsAccount`,
+ * What one node did in a run. [path] names it from the top, e.g. `RecognizeDocument/CheckEachEstateItemType/SavingsAccount`,
  * and [children] are the records of the nodes inside a sequence or parallel.
  */
 internal data class StepRecord(
