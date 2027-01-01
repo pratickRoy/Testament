@@ -12,10 +12,11 @@ internal abstract class EstateItemDefinition(val name: String) {
     abstract val fields: List<EstateItemField<*>>
 
     /**
-     * What a candidate needs found to be valid: each entry is met when any of its fields has a candidate, e.g.
-     * `listOf(bankName, accountNumber or partialAccountNumber)`. A field in no entry is optional.
+     * What a candidate needs found to be valid: each entry is a field that must have a candidate, or fields joined
+     * with `or` where any one must, e.g. `listOf(bankName, accountNumber or partialAccountNumber)`. A field in no
+     * entry is optional.
      */
-    abstract val requiredFields: List<AnyOfFields>
+    abstract val requiredFields: List<RequiredField>
 
     // Validity and scoring are pipeline-wide rules, not per estate item (see EstateItemValidityRule and
     // EstateItemScoringRule). If an edge case ever needs an item-specific rule, an open hook here is the place to
@@ -33,18 +34,20 @@ internal class EstateItemField<T : Any>(
     val pluralName: String,
     val rules: List<FieldRule<T>>,
     val isValid: (T) -> Boolean,
-) : AnyOfFields {
-    override val fields get() = listOf(this)
-}
+) : RequiredField
 
-/** Met when any one of [fields] has a candidate. A field on its own is "any of" just itself. */
-internal interface AnyOfFields {
-    val fields: List<EstateItemField<*>>
-}
+/** An entry of an estate item's requiredFields: one field, or any of several. */
+internal sealed interface RequiredField
 
-/** Either field, or any further one chained with `or`, e.g. `accountNumber or partialAccountNumber`. */
-internal infix fun AnyOfFields.or(other: AnyOfFields): AnyOfFields = object : AnyOfFields {
-    override val fields = this@or.fields + other.fields
+/** Met when any of its alternatives has a candidate. */
+internal class AnyOfFields(val alternatives: List<EstateItemField<*>>) : RequiredField
+
+/** Either side meets the requirement; chains flatten, so `a or b or c` has three alternatives. */
+internal infix fun RequiredField.or(other: RequiredField) = AnyOfFields(alternativesOf(this) + alternativesOf(other))
+
+private fun alternativesOf(required: RequiredField): List<EstateItemField<*>> = when (required) {
+    is EstateItemField<*> -> listOf(required)
+    is AnyOfFields -> required.alternatives
 }
 
 /** One way of finding a field's values in the building blocks. A new approach is a new implementation. */

@@ -10,11 +10,21 @@ internal fun interface EstateItemValidityRule {
     fun reasonsInvalid(candidate: EstateItemCandidate): List<String>
 }
 
-/** The current rule: each of the estate item's required fields is met, any of its fields having a candidate. */
+/** The current rule: each required field has a candidate, and each choice of fields has one for any of them. */
 internal object EveryRequirementHasACandidate : EstateItemValidityRule {
     override fun reasonsInvalid(candidate: EstateItemCandidate) = candidate.estateItem.requiredFields
-        .filter { requirement -> requirement.fields.all { candidate.candidatesOf(it).isEmpty() } }
-        .map { requirement -> requirement.fields.joinToString(" or ") { it.path } + " found nothing" }
+        .filterNot { required -> isMet(required, candidate) }
+        .map { required -> "${describe(required)} found nothing" }
+
+    private fun isMet(required: RequiredField, candidate: EstateItemCandidate) = when (required) {
+        is EstateItemField<*> -> candidate.candidatesOf(required).isNotEmpty()
+        is AnyOfFields -> required.alternatives.any { candidate.candidatesOf(it).isNotEmpty() }
+    }
+
+    private fun describe(required: RequiredField) = when (required) {
+        is EstateItemField<*> -> required.path
+        is AnyOfFields -> required.alternatives.joinToString(" or ") { it.path }
+    }
 }
 
 /**
