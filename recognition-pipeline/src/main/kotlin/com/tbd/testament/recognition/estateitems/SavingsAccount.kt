@@ -65,8 +65,8 @@ private val labelledIfscCodePattern = Regex(
     """(?:(?<![A-Za-z])|(?<=NEFT))IFSC(?:\s+Code)?\s*[:\-]?\s*([A-Z]{4})0[A-Z0-9]{6}""",
 )
 
-// TODO: Update to docs/requirements/Project-V1-bank-accounts-and-deposits.html: the balance's "as of" date, joint
-//  holders, and no "savings" without explicit evidence of the account type.
+// TODO: Update to docs/requirements/Project-V1-bank-accounts-and-deposits.html: the balance's "as of" date and joint
+//  holders.
 // Characters statements use in place of the hidden digits of a masked account number
 private val MASK_CHARACTERS = setOf('X', 'x', '*')
 
@@ -77,6 +77,14 @@ private val labelledAccountNumberRule = TextPatternRule(
     name = "labelled account number",
     { match -> match.groupValues[1].replace("-", "") },
 )
+
+// The account type after its label, its first word read as the kind of account. Group 1 = that word.
+// Matches: "Account Type: Savings Account" (1 = "Savings"), "ACCOUNT TYPE Savings Account",
+// "Account Type SAVINGS - RESIDENT(101)" (1 = "SAVINGS"), "Account Type: Current Account" (1 = "Current")
+private val labelledAccountTypePattern = Regex("""\bAccount\s+Type\s*[:\-]?\s*([A-Za-z]+)""", RegexOption.IGNORE_CASE)
+
+// The kinds of account a statement states, by the word it uses
+private val ACCOUNT_TYPES_BY_WORD = mapOf("savings" to "Savings", "current" to "Current")
 
 /** An Indian savings account, from a statement or passbook page. */
 internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
@@ -127,6 +135,23 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
         isValid = { holderName -> holderName.any(Char::isLetter) && holderName.none(Char::isDigit) },
     )
 
+    // A savings account needs its type stated: both golden statements print it after an "Account Type" label, and the
+    // requirements don't classify an account without explicit evidence. Other types, e.g. current, are found but fail
+    // the check, so the logs say why a statement isn't a savings account
+    val accountType = EstateItemField(
+        path = "account.type",
+        pluralName = "AccountTypes",
+        rules = listOf(
+            TextPatternRule(
+                labelledAccountTypePattern,
+                score = 0.9,
+                name = "labelled account type",
+                { match -> ACCOUNT_TYPES_BY_WORD[match.groupValues[1].lowercase()] },
+            ),
+        ),
+        isValid = { accountType -> accountType == "Savings" },
+    )
+
     // Any amount a balance label names is a possible balance, overdrawn ones included. Optional: the requirements treat
     // it as a voluntary snapshot, so a statement without a readable balance is still a savings account
     val currentBalance = EstateItemField(
@@ -136,11 +161,11 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
         isValid = { true },
     )
 
-    override val fields = listOf(bankName, accountNumber, partialAccountNumber, holderName, currentBalance)
+    override val fields = listOf(bankName, accountNumber, partialAccountNumber, holderName, accountType, currentBalance)
 
     // The requirements' complete savings account is bank, holder and full number; a masked number alone still makes a
-    // savings account, saved with a reminder for the full number. The balance is optional
-    override val requiredFields = listOf(bankName, holderName, accountNumber or partialAccountNumber)
+    // savings account, saved with a reminder for the full number. Its type must be stated. The balance is optional
+    override val requiredFields = listOf(bankName, holderName, accountNumber or partialAccountNumber, accountType)
 }
 
 private fun readBalance(match: MatchResult): BigDecimal {

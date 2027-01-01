@@ -121,6 +121,7 @@ class RecognitionPipelineFunctionalTest {
             "a value on the line after a label ending in a colon",
             """
             HDFC BANK
+            Account Type: Savings Account
             Mr. Asha Rao
             SAVINGS ACCOUNT STATEMENT
             IFSC: HDFC0000123
@@ -138,6 +139,7 @@ class RecognitionPipelineFunctionalTest {
             "a masked account number is a partial number, and a balance as on a date",
             """
             ICICI Bank Limited
+            Account Type: Savings Account
             Mr. Asha Rao
             IFSC: ICIC0000456
             Savings Account XXXXXXXX4321
@@ -153,6 +155,7 @@ class RecognitionPipelineFunctionalTest {
             "a full account number and a masked one are kept apart",
             """
             Axis Bank
+            Account Type: Savings Account
             Mr. Asha Rao
             IFSC: UTIB0000123
             Account No: 912010012345678
@@ -169,6 +172,7 @@ class RecognitionPipelineFunctionalTest {
             "an account number written with hyphens",
             """
             The South Indian Bank Ltd
+            Account Type: Savings Account
             Mr. Asha Rao
             IFSC Code: SIBL0000789
             Account Number - 0123-0530-0004-567
@@ -184,6 +188,7 @@ class RecognitionPipelineFunctionalTest {
             "the IFSC code's label may follow RTGS/NEFT, and the code may run into the next label",
             """
             HDFC BANK LIMITED
+            Account Type: Savings Account
             Mr. Asha Rao
             RTGS/NEFT IFSC :HDFC0001234MICR :400240001
             Account No: 50100123456789
@@ -198,6 +203,7 @@ class RecognitionPipelineFunctionalTest {
             "an IFSC code in a transaction doesn't name the bank",
             """
             HDFC BANK
+            Account Type: Savings Account
             Mr. Asha Rao
             IFSC: HDFC0000123
             Account No: 50100123456789
@@ -213,6 +219,7 @@ class RecognitionPipelineFunctionalTest {
             "a bank named in the text without a labelled IFSC code isn't found",
             """
             Axis Bank
+            Account Type: Savings Account
             Mr. Asha Rao
             Account No: 912010012345678
             Closing Balance: 7,500.00
@@ -222,6 +229,7 @@ class RecognitionPipelineFunctionalTest {
             "the IFSC code of a bank outside the big banks is named from the IFSC dataset",
             """
             Savings Account Statement
+            Account Type: Savings Account
             Mr. Asha Rao
             IFSC: AACX0000123
             Account No: 912010012345678
@@ -236,6 +244,7 @@ class RecognitionPipelineFunctionalTest {
             "a debit balance is negative",
             """
             Punjab National Bank
+            Account Type: Savings Account
             Mr. Asha Rao
             IFSC: PUNB0012300
             Savings Fund Account
@@ -251,6 +260,7 @@ class RecognitionPipelineFunctionalTest {
             "the closing balance, not the opening balance",
             """
             Axis Bank
+            Account Type: Savings Account
             Mr. Asha Rao
             IFSC: UTIB0000123
             Savings Account
@@ -264,7 +274,7 @@ class RecognitionPipelineFunctionalTest {
             currentBalances = listOf("7500.00"),
         ),
         savingsAccountCase(
-            "a statement that never says savings",
+            "a statement that doesn't state its account type isn't a savings account",
             """
             Axis Bank
             Mr. Asha Rao
@@ -273,15 +283,23 @@ class RecognitionPipelineFunctionalTest {
             Account No: 912010012345678
             Closing Balance: 7,500.00
             """,
-            holderNames = listOf("Asha Rao"),
-            bankNames = listOf("Axis Bank"),
-            accountNumbers = listOf("912010012345678"),
-            currentBalances = listOf("7500.00"),
+        ),
+        savingsAccountCase(
+            "a current account isn't a savings account",
+            """
+            Axis Bank
+            Mr. Asha Rao
+            IFSC: UTIB0000123
+            Account Type: Current Account
+            Account No: 912010012345678
+            Closing Balance: 7,500.00
+            """,
         ),
         savingsAccountCase(
             "every balance a label names is kept, strongest first",
             """
             Axis Bank
+            Account Type: Savings Account
             Mr. Asha Rao
             IFSC: UTIB0000123
             Account No: 912010012345678
@@ -297,6 +315,7 @@ class RecognitionPipelineFunctionalTest {
             "a statement without a balance is still a savings account, since the balance is optional",
             """
             Kotak Mahindra Bank
+            Account Type: Savings Account
             Mr. Asha Rao
             IFSC: KKBK0000958
             Savings Account
@@ -311,6 +330,7 @@ class RecognitionPipelineFunctionalTest {
             "a statement without its account number isn't selected",
             """
             Kotak Mahindra Bank
+            Account Type: Savings Account
             Mr. Asha Rao
             IFSC: KKBK0000958
             Savings Account
@@ -321,6 +341,7 @@ class RecognitionPipelineFunctionalTest {
             "a number too short to be an account number isn't one",
             """
             Canara Bank
+            Account Type: Savings Account
             Mr. Asha Rao
             IFSC: CNRB0001234
             Savings Account
@@ -333,6 +354,7 @@ class RecognitionPipelineFunctionalTest {
             "a balance in a summary table row isn't found yet, though the savings account is",
             """
             Bank of Baroda
+            Account Type: Savings Account
             Mr. Asha Rao
             IFSC: BARB0SAVING
             Savings Account
@@ -353,6 +375,7 @@ class RecognitionPipelineFunctionalTest {
             CUSTOMER NAME | Mr. Asha Rao | ACCOUNT BRANCH | Indiranagar Branch
             ACCOUNT NO | 912010012345678
             EMAIL ID | a****@mail.in | IFSC | IDFB0040101
+            NOMINATION | Registered | ACCOUNT TYPE | Savings Account
             Closing Balance: 1,000.00
             """,
             holderNames = listOf("Asha Rao"),
@@ -369,6 +392,7 @@ class RecognitionPipelineFunctionalTest {
             12 MG ROAD BLOCK B
             Account No | :50100123456789
             RTGS/NEFT IFSC: HDFC0000123
+            Nomination: Registered | Account Type | SAVINGS - RESIDENT(101)
             Closing Balance: 1,000.00
             """,
             holderNames = listOf("ASHA RAO"),
@@ -380,6 +404,7 @@ class RecognitionPipelineFunctionalTest {
             "a title glued inside a transaction isn't a holder",
             """
             HDFC BANK
+            Account Type: Savings Account
             Mr. Asha Rao
             IFSC: HDFC0000123
             Account No: 50100123456789
@@ -395,6 +420,7 @@ class RecognitionPipelineFunctionalTest {
             "a nominee without a title isn't the holder",
             """
             IDFC FIRST Bank
+            Account Type: Savings Account
             CUSTOMER NAME | Mr. Asha Rao
             IFSC: IDFB0040101
             Account No: 912010012345678
@@ -410,6 +436,7 @@ class RecognitionPipelineFunctionalTest {
             "a statement without a titled holder name isn't selected",
             """
             Axis Bank
+            Account Type: Savings Account
             IFSC: UTIB0000123
             Account No: 912010012345678
             Closing Balance: 7,500.00
@@ -434,6 +461,7 @@ class RecognitionPipelineFunctionalTest {
                 "account.number" to accountNumbers,
                 "account.partialNumber" to partialAccountNumbers,
                 "account.holderName" to holderNames,
+                "account.type" to listOf("Savings"),
                 "account.currentBalance" to currentBalances.map { it.toBigDecimal() },
             ),
         )
