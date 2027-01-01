@@ -66,8 +66,18 @@ private val labelledIfscCodePattern = Regex(
 )
 
 // TODO: Update to docs/requirements/Project-V1-bank-accounts-and-deposits.html: the balance's "as of" date, joint
-//  holders, masked numbers kept as a partial account number, and no "savings" without explicit evidence of the account
-//  type.
+//  holders, and no "savings" without explicit evidence of the account type.
+// Characters statements use in place of the hidden digits of a masked account number
+private val MASK_CHARACTERS = setOf('X', 'x', '*')
+
+// The value after an account label, full or masked; each account number field keeps only its own kind
+private val labelledAccountNumberRule = TextPatternRule(
+    accountNumberPattern,
+    score = 0.9,
+    name = "labelled account number",
+    { match -> match.groupValues[1].replace("-", "") },
+)
+
 /** An Indian savings account, from a statement or passbook page. */
 internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
 
@@ -76,7 +86,6 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
     val bankName = EstateItemField(
         path = "bankName",
         pluralName = "BankNames",
-        required = true,
         rules = listOf(
             TextPatternRule(
                 labelledIfscCodePattern,
@@ -89,20 +98,24 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
         isValid = { true },
     )
 
-    // Indian account numbers are 9 to 18 digits; statements often mask all but the last few
+    // Indian account numbers are 9 to 18 digits. Only a complete one counts here: a masked number goes to
+    // partialAccountNumber, per the requirements
     val accountNumber = EstateItemField(
         path = "account.number",
         pluralName = "AccountNumbers",
-        required = true,
-        rules = listOf(
-            TextPatternRule(
-                accountNumberPattern,
-                score = 0.9,
-                name = "labelled account number",
-                { match -> match.groupValues[1].replace("-", "") },
-            ),
-        ),
-        isValid = { accountNumber -> accountNumber.length in 9..18 && accountNumber.count(Char::isDigit) >= 4 },
+        rules = listOf(labelledAccountNumberRule),
+        isValid = { accountNumber -> accountNumber.length in 9..18 && accountNumber.all(Char::isDigit) },
+    )
+
+    // A masked account number as printed, e.g. "XXXXXXXX4321": it identifies the account but can't stand in for the
+    // full number, so the app can ask for that
+    val partialAccountNumber = EstateItemField(
+        path = "account.partialNumber",
+        pluralName = "PartialAccountNumbers",
+        rules = listOf(labelledAccountNumberRule),
+        isValid = { partialNumber ->
+            partialNumber.any { it in MASK_CHARACTERS } && partialNumber.count(Char::isDigit) >= 4
+        },
     )
 
     // Both golden statements print the holder right after a title, "Mr." on IDFC and "MR" on HDFC; other names on
@@ -110,7 +123,6 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
     val holderName = EstateItemField(
         path = "account.holderName",
         pluralName = "HolderNames",
-        required = true,
         rules = listOf(TitledNameRule(score = 0.9)),
         isValid = { holderName -> holderName.any(Char::isLetter) && holderName.none(Char::isDigit) },
     )
@@ -120,12 +132,15 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
     val currentBalance = EstateItemField(
         path = "account.currentBalance",
         pluralName = "CurrentBalances",
-        required = false,
         rules = currentBalancePatternsByScore.map { TextPatternRule(it.pattern, it.score, it.name, ::readBalance) },
         isValid = { true },
     )
 
-    override val fields = listOf(bankName, accountNumber, holderName, currentBalance)
+    override val fields = listOf(bankName, accountNumber, partialAccountNumber, holderName, currentBalance)
+
+    // The requirements' complete savings account is bank, holder and full number; a masked number alone still makes a
+    // savings account, saved with a reminder for the full number. The balance is optional
+    override val requiredFields = listOf(bankName, holderName, accountNumber or partialAccountNumber)
 }
 
 private fun readBalance(match: MatchResult): BigDecimal {

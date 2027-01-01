@@ -6,7 +6,7 @@ import com.tbd.testament.recognition.estateitems.EstateItemCandidate
 import com.tbd.testament.recognition.estateitems.EstateItemDefinition
 import com.tbd.testament.recognition.estateitems.EstateItemField
 import com.tbd.testament.recognition.estateitems.EstateItemValidityRule
-import com.tbd.testament.recognition.estateitems.EveryRequiredFieldHasACandidate
+import com.tbd.testament.recognition.estateitems.EveryRequirementHasACandidate
 import com.tbd.testament.recognition.estateitems.FieldRule
 import com.tbd.testament.recognition.estateitems.FoundValue
 import com.tbd.testament.recognition.estateitems.SavingsAccount
@@ -30,7 +30,7 @@ class RecognitionPipelineFunctionalTest {
         val lines: List<String>,
         val expectedEstateItems: List<ExpectedEstateItem>,
         val estateItems: List<EstateItemDefinition> = listOf(LibraryCard, MembershipCard),
-        val validityRule: EstateItemValidityRule = EveryRequiredFieldHasACandidate,
+        val validityRule: EstateItemValidityRule = EveryRequirementHasACandidate,
     )
 
     /** A selected estate item and each field's candidate values, strongest first. */
@@ -135,7 +135,7 @@ class RecognitionPipelineFunctionalTest {
             currentBalances = listOf("45210.50"),
         ),
         savingsAccountCase(
-            "a masked account number and a balance as on a date",
+            "a masked account number is a partial number, and a balance as on a date",
             """
             ICICI Bank Limited
             Mr. Asha Rao
@@ -146,8 +146,24 @@ class RecognitionPipelineFunctionalTest {
             """,
             holderNames = listOf("Asha Rao"),
             bankNames = listOf("ICICI Bank"),
-            accountNumbers = listOf("XXXXXXXX4321"),
+            partialAccountNumbers = listOf("XXXXXXXX4321"),
             currentBalances = listOf("8900"),
+        ),
+        savingsAccountCase(
+            "a full account number and a masked one are kept apart",
+            """
+            Axis Bank
+            Mr. Asha Rao
+            IFSC: UTIB0000123
+            Account No: 912010012345678
+            Linked A/c No: XXXXXXXX5678
+            Closing Balance: 7,500.00
+            """,
+            holderNames = listOf("Asha Rao"),
+            bankNames = listOf("Axis Bank"),
+            accountNumbers = listOf("912010012345678"),
+            partialAccountNumbers = listOf("XXXXXXXX5678"),
+            currentBalances = listOf("7500.00"),
         ),
         savingsAccountCase(
             "an account number written with hyphens",
@@ -408,6 +424,7 @@ class RecognitionPipelineFunctionalTest {
         holderNames: List<String> = emptyList(),
         bankNames: List<String> = emptyList(),
         accountNumbers: List<String> = emptyList(),
+        partialAccountNumbers: List<String> = emptyList(),
         currentBalances: List<String> = emptyList(),
     ): PipelineCase {
         val expectedSavingsAccount = ExpectedEstateItem(
@@ -415,6 +432,7 @@ class RecognitionPipelineFunctionalTest {
             mapOf(
                 "bankName" to bankNames,
                 "account.number" to accountNumbers,
+                "account.partialNumber" to partialAccountNumbers,
                 "account.holderName" to holderNames,
                 "account.currentBalance" to currentBalances.map { it.toBigDecimal() },
             ),
@@ -503,35 +521,33 @@ class RecognitionPipelineFunctionalTest {
         val holderName = EstateItemField(
             "holderName",
             "HolderNames",
-            required = true,
             listOf(LabelledValueRule("Name", 0.9), LabelledValueRule("Card holder", 0.7)),
             isValid = { true },
         )
         val cardNumber = EstateItemField(
             "cardNumber",
             "CardNumbers",
-            required = true,
             listOf(LabelledValueRule("Card No", 0.8)),
             isValid = { it.length >= 5 },
         )
         override val fields = listOf(holderName, cardNumber)
+        override val requiredFields = listOf(holderName, cardNumber)
     }
 
     private object MembershipCard : EstateItemDefinition("MembershipCard") {
         val holderName = EstateItemField(
             "holderName",
             "HolderNames",
-            required = true,
             listOf(LabelledValueRule("Name", 0.9)),
             isValid = { true },
         )
         val memberNumber = EstateItemField(
             "memberNumber",
             "MemberNumbers",
-            required = true,
             listOf(LabelledValueRule("Member No", 0.6), LabelledValueRule("Membership No", 0.8)),
             isValid = { true },
         )
         override val fields = listOf(holderName, memberNumber)
+        override val requiredFields = listOf(holderName, memberNumber)
     }
 }
