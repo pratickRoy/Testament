@@ -4,12 +4,12 @@ import com.tbd.testament.pipeline.PipelineRunner
 import com.tbd.testament.pipeline.StepRecord
 import com.tbd.testament.recognition.estateitems.EstateItemCandidate
 import com.tbd.testament.recognition.estateitems.EstateItemDefinition
-import com.tbd.testament.recognition.estateitems.SavingsAccount
 import com.tbd.testament.recognition.estateitems.EstateItemField
 import com.tbd.testament.recognition.estateitems.EstateItemValidityRule
 import com.tbd.testament.recognition.estateitems.EveryFieldHasACandidate
 import com.tbd.testament.recognition.estateitems.FieldRule
 import com.tbd.testament.recognition.estateitems.FoundValue
+import com.tbd.testament.recognition.estateitems.SavingsAccount
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,7 +34,10 @@ class RecognitionPipelineFunctionalTest {
     )
 
     /** A selected estate item and each field's candidate values, strongest first. */
-    private data class ExpectedEstateItem(val estateItemName: String, val candidateValuesByField: Map<String, List<Any>>)
+    private data class ExpectedEstateItem(
+        val estateItemName: String,
+        val candidateValuesByField: Map<String, List<Any>>,
+    )
 
     // Lazy, since the savings account cases are declared below
     private val cases by lazy {
@@ -42,10 +45,10 @@ class RecognitionPipelineFunctionalTest {
             PipelineCase(
                 "a library card is selected, and a membership card missing its number isn't",
                 listOf("City Library", "Name: Asha Rao", "Card No: 1234567"),
-                listOf(ExpectedEstateItem("LibraryCard", mapOf("holderName" to listOf("Asha Rao"), "cardNumber" to listOf("1234567")))),
+                listOf(libraryCard(holderNames = listOf("Asha Rao"), cardNumbers = listOf("1234567"))),
             ),
             PipelineCase(
-                "an estateItem missing a field isn't selected",
+                "an estate item missing a field isn't selected",
                 listOf("City Library", "Name: Asha Rao"),
                 emptyList(),
             ),
@@ -57,24 +60,24 @@ class RecognitionPipelineFunctionalTest {
             PipelineCase(
                 "the same value found by two rules is one candidate",
                 listOf("Name: Asha Rao", "Card holder: Asha Rao", "Card No: 1234567"),
-                listOf(ExpectedEstateItem("LibraryCard", mapOf("holderName" to listOf("Asha Rao"), "cardNumber" to listOf("1234567")))),
+                listOf(libraryCard(holderNames = listOf("Asha Rao"), cardNumbers = listOf("1234567"))),
             ),
             PipelineCase(
                 "different values are ranked strongest first",
                 listOf("Card holder: Ravi Kumar", "Name: Asha Rao", "Card No: 1234567"),
-                listOf(ExpectedEstateItem("LibraryCard", mapOf("holderName" to listOf("Asha Rao", "Ravi Kumar"), "cardNumber" to listOf("1234567")))),
+                listOf(libraryCard(holderNames = listOf("Asha Rao", "Ravi Kumar"), cardNumbers = listOf("1234567"))),
             ),
             PipelineCase(
-                "of two valid estateItems, only the higher scoring is selected",
+                "of two valid estate items, only the higher scoring is selected",
                 listOf("Name: Asha Rao", "Card No: 1234567", "Member No: 7654321"),
-                listOf(ExpectedEstateItem("LibraryCard", mapOf("holderName" to listOf("Asha Rao"), "cardNumber" to listOf("1234567")))),
+                listOf(libraryCard(holderNames = listOf("Asha Rao"), cardNumbers = listOf("1234567"))),
             ),
             PipelineCase(
-                "estateItems tied at the top score are all selected",
+                "estate items tied at the top score are all selected",
                 listOf("Name: Asha Rao", "Card No: 1234567", "Membership No: 7654321"),
                 listOf(
-                    ExpectedEstateItem("LibraryCard", mapOf("holderName" to listOf("Asha Rao"), "cardNumber" to listOf("1234567"))),
-                    ExpectedEstateItem("MembershipCard", mapOf("holderName" to listOf("Asha Rao"), "memberNumber" to listOf("7654321"))),
+                    libraryCard(holderNames = listOf("Asha Rao"), cardNumbers = listOf("1234567")),
+                    membershipCard(holderNames = listOf("Asha Rao"), memberNumbers = listOf("7654321")),
                 ),
             ),
             PipelineCase("an empty document selects nothing", emptyList(), emptyList()),
@@ -82,15 +85,20 @@ class RecognitionPipelineFunctionalTest {
                 "a pipeline with a different validity rule judges by that rule",
                 listOf("Name: Asha Rao"),
                 listOf(
-                    ExpectedEstateItem("LibraryCard", mapOf("holderName" to listOf("Asha Rao"), "cardNumber" to emptyList())),
-                    ExpectedEstateItem("MembershipCard", mapOf("holderName" to listOf("Asha Rao"), "memberNumber" to emptyList())),
+                    libraryCard(holderNames = listOf("Asha Rao"), cardNumbers = emptyList()),
+                    membershipCard(holderNames = listOf("Asha Rao"), memberNumbers = emptyList()),
                 ),
-                validityRule = { candidate -> if (candidate.score > 0) emptyList() else listOf("found nothing at all") },
+                validityRule = { candidate ->
+                    if (candidate.score > 0) emptyList() else listOf("found nothing at all")
+                },
             ),
         ) + savingsAccountCases
     }
 
-    /** Today's savings account rules, ported from the app, with today's cases. Made-up banks' customers and numbers. */
+    /**
+     * The savings account's cases, made-up statements. The bank comes only from the labelled IFSC code, since every
+     * golden statement prints one and bank names in the text also belong to the other side of transactions.
+     */
     private val savingsAccountCases = listOf(
         savingsAccountCase(
             "a statement with every field on a labelled line",
@@ -103,95 +111,154 @@ class RecognitionPipelineFunctionalTest {
             Opening Balance: 10,000.00
             Closing Balance: Rs. 1,23,456.78 Cr
             """,
-            bankNames = listOf("State Bank of India"), accountNumbers = listOf("30123456789"), currentBalances = listOf("123456.78"),
+            bankNames = listOf("State Bank of India"),
+            accountNumbers = listOf("30123456789"),
+            currentBalances = listOf("123456.78"),
         ),
         savingsAccountCase(
             "a value on the line after a label ending in a colon",
             """
             HDFC BANK
             SAVINGS ACCOUNT STATEMENT
+            IFSC: HDFC0000123
             A/c No. :
             50100123456789
             Available Balance :
             ₹ 45,210.50
             """,
-            bankNames = listOf("HDFC Bank"), accountNumbers = listOf("50100123456789"), currentBalances = listOf("45210.50"),
+            bankNames = listOf("HDFC Bank"),
+            accountNumbers = listOf("50100123456789"),
+            currentBalances = listOf("45210.50"),
         ),
         savingsAccountCase(
             "a masked account number and a balance as on a date",
             """
             ICICI Bank Limited
+            IFSC: ICIC0000456
             Savings Account XXXXXXXX4321
             Account No: XXXXXXXX4321
             Balance as on 31/03/2026 : INR 8,900
             """,
-            bankNames = listOf("ICICI Bank"), accountNumbers = listOf("XXXXXXXX4321"), currentBalances = listOf("8900"),
+            bankNames = listOf("ICICI Bank"),
+            accountNumbers = listOf("XXXXXXXX4321"),
+            currentBalances = listOf("8900"),
         ),
         savingsAccountCase(
-            "a longer bank name wins over the shorter name inside it",
+            "an account number written with hyphens",
             """
             The South Indian Bank Ltd
-            SB A/c Statement
+            IFSC Code: SIBL0000789
             Account Number - 0123-0530-0004-567
             Closing Balance 2,500.00
             """,
-            bankNames = listOf("South Indian Bank"), accountNumbers = listOf("012305300004567"), currentBalances = listOf("2500.00"),
+            bankNames = listOf("South Indian Bank"),
+            accountNumbers = listOf("012305300004567"),
+            currentBalances = listOf("2500.00"),
+        ),
+        // As HDFC statements print it
+        savingsAccountCase(
+            "the IFSC code's label may follow RTGS/NEFT, and the code may run into the next label",
+            """
+            HDFC BANK LIMITED
+            RTGS/NEFT IFSC :HDFC0001234MICR :400240001
+            Account No: 50100123456789
+            Closing Balance: 1,000.00
+            """,
+            bankNames = listOf("HDFC Bank"),
+            accountNumbers = listOf("50100123456789"),
+            currentBalances = listOf("1000.00"),
         ),
         savingsAccountCase(
-            "the IFSC code's bank when no bank name appears",
+            "an IFSC code in a transaction doesn't name the bank",
+            """
+            HDFC BANK
+            IFSC: HDFC0000123
+            Account No: 50100123456789
+            05/12/26  NEFT-SBIN0004567-RAVI KUMAR  500.00
+            Closing Balance: 1,000.00
+            """,
+            bankNames = listOf("HDFC Bank"),
+            accountNumbers = listOf("50100123456789"),
+            currentBalances = listOf("1000.00"),
+        ),
+        savingsAccountCase(
+            "a bank named in the text without a labelled IFSC code isn't found",
+            """
+            Axis Bank
+            Account No: 912010012345678
+            Closing Balance: 7,500.00
+            """,
+        ),
+        savingsAccountCase(
+            "the IFSC code of a bank outside the big banks is named from the IFSC dataset",
             """
             Savings Account Statement
-            IFSC Code: UTIB0000123
+            IFSC: AACX0000123
             Account No: 912010012345678
             Closing Balance: 1,000.00
             """,
-            bankNames = listOf("Axis Bank"), accountNumbers = listOf("912010012345678"), currentBalances = listOf("1000.00"),
+            bankNames = listOf("Akhand Anand Co.op Bank"),
+            accountNumbers = listOf("912010012345678"),
+            currentBalances = listOf("1000.00"),
         ),
         savingsAccountCase(
             "a debit balance is negative",
             """
             Punjab National Bank
+            IFSC: PUNB0012300
             Savings Fund Account
             Account Number: 1234567890123456
             Closing Balance: 250.00 Dr
             """,
-            bankNames = listOf("Punjab National Bank"), accountNumbers = listOf("1234567890123456"), currentBalances = listOf("-250.00"),
+            bankNames = listOf("Punjab National Bank"),
+            accountNumbers = listOf("1234567890123456"),
+            currentBalances = listOf("-250.00"),
         ),
         savingsAccountCase(
             "the closing balance, not the opening balance",
             """
             Axis Bank
+            IFSC: UTIB0000123
             Savings Account
             Account No: 912010012345678
             Opening Balance: 5,000.00
             Closing Balance: 7,500.00
             """,
-            bankNames = listOf("Axis Bank"), accountNumbers = listOf("912010012345678"), currentBalances = listOf("7500.00"),
+            bankNames = listOf("Axis Bank"),
+            accountNumbers = listOf("912010012345678"),
+            currentBalances = listOf("7500.00"),
         ),
         savingsAccountCase(
             "a statement that never says savings",
             """
             Axis Bank
+            IFSC: UTIB0000123
             Account Statement
             Account No: 912010012345678
             Closing Balance: 7,500.00
             """,
-            bankNames = listOf("Axis Bank"), accountNumbers = listOf("912010012345678"), currentBalances = listOf("7500.00"),
+            bankNames = listOf("Axis Bank"),
+            accountNumbers = listOf("912010012345678"),
+            currentBalances = listOf("7500.00"),
         ),
         savingsAccountCase(
             "every balance a label names is kept, strongest first",
             """
             Axis Bank
+            IFSC: UTIB0000123
             Account No: 912010012345678
             Closing Balance: 7,500.00
             Available Balance: 7,000.00
             """,
-            bankNames = listOf("Axis Bank"), accountNumbers = listOf("912010012345678"), currentBalances = listOf("7500.00", "7000.00"),
+            bankNames = listOf("Axis Bank"),
+            accountNumbers = listOf("912010012345678"),
+            currentBalances = listOf("7500.00", "7000.00"),
         ),
         savingsAccountCase(
             "a statement missing its balance isn't selected",
             """
             Kotak Mahindra Bank
+            IFSC: KKBK0000958
             Savings Account
             Account No: 1234567890
             """,
@@ -200,6 +267,7 @@ class RecognitionPipelineFunctionalTest {
             "a number too short to be an account number isn't one",
             """
             Canara Bank
+            IFSC: CNRB0001234
             Savings Account
             Account No: 12345
             Closing Balance: 100.00
@@ -210,6 +278,7 @@ class RecognitionPipelineFunctionalTest {
             "a balance in a summary table row isn't found yet",
             """
             Bank of Baroda
+            IFSC: BARB0SAVING
             Savings Account
             Account Number: 12340100012345
             Opening Balance  Total Credits  Total Debits  Closing Balance
@@ -225,51 +294,77 @@ class RecognitionPipelineFunctionalTest {
         bankNames: List<String> = emptyList(),
         accountNumbers: List<String> = emptyList(),
         currentBalances: List<String> = emptyList(),
-    ) = PipelineCase(
-        name,
-        statement.trimIndent().lines(),
-        if (bankNames.isEmpty()) emptyList() else listOf(ExpectedEstateItem("SavingsAccount", mapOf(
-            "bankName" to bankNames,
-            "account.number" to accountNumbers,
-            "account.currentBalance" to currentBalances.map { it.toBigDecimal() },
-        ))),
-        estateItems = listOf(SavingsAccount),
-    )
+    ): PipelineCase {
+        val expectedSavingsAccount = ExpectedEstateItem(
+            "SavingsAccount",
+            mapOf(
+                "bankName" to bankNames,
+                "account.number" to accountNumbers,
+                "account.currentBalance" to currentBalances.map { it.toBigDecimal() },
+            ),
+        )
+        return PipelineCase(
+            name,
+            statement.trimIndent().lines(),
+            if (bankNames.isEmpty()) emptyList() else listOf(expectedSavingsAccount),
+            estateItems = listOf(SavingsAccount),
+        )
+    }
+
+    private fun libraryCard(holderNames: List<String>, cardNumbers: List<String>) =
+        ExpectedEstateItem("LibraryCard", mapOf("holderName" to holderNames, "cardNumber" to cardNumbers))
+
+    private fun membershipCard(holderNames: List<String>, memberNumbers: List<String>) =
+        ExpectedEstateItem("MembershipCard", mapOf("holderName" to holderNames, "memberNumber" to memberNumbers))
 
     @Test
     fun everyCaseSelectsItsExpectedEstateItems() {
         val failures = cases.mapNotNull { case -> failureOf(case) }
 
-        assertTrue("${failures.size} of ${cases.size} cases failed\n\n" + failures.joinToString("\n\n"), failures.isEmpty())
+        assertTrue(
+            "${failures.size} of ${cases.size} cases failed\n\n" + failures.joinToString("\n\n"),
+            failures.isEmpty(),
+        )
     }
 
     private fun failureOf(case: PipelineCase): String? {
         val recognizer = PositionedTextLineRecognizer { rawFile -> positionedTextLinesOf(rawFile.name, case.lines) }
-        val execution = runBlocking { PipelineRunner().run(recognitionPipeline(recognizer, case.estateItems, case.validityRule), RawFile(case.name, "fixture")) }
+        val pipeline = recognitionPipeline(recognizer, case.estateItems, case.validityRule)
+        val execution = runBlocking { PipelineRunner().run(pipeline, RawFile(case.name, "fixture")) }
         val selectedEstateItems = if (execution.isSuccessful) execution.output.map(::expectedEstateItemOf) else null
         if (selectedEstateItems == case.expectedEstateItems) return null
-        return "${case.name}\n  expected ${case.expectedEstateItems}\n  selected ${selectedEstateItems ?: "nothing: ${execution.failure}"}\n" +
+        val selected = selectedEstateItems ?: "nothing: ${execution.failure}"
+        return "${case.name}\n  expected ${case.expectedEstateItems}\n  selected $selected\n" +
             describe(execution.history, indent = "  ")
     }
 
-    private fun expectedEstateItemOf(candidate: EstateItemCandidate) =
-        ExpectedEstateItem(candidate.estateItem.name, candidate.estateItem.fields.associate { field -> field.path to candidate.candidatesOf(field).map { it.value } })
+    private fun expectedEstateItemOf(candidate: EstateItemCandidate) = ExpectedEstateItem(
+        candidate.estateItem.name,
+        candidate.estateItem.fields.associate { field -> field.path to candidate.candidatesOf(field).map { it.value } },
+    )
 
     /** Each line on its own row down the page, as OCR would return a simple document. */
-    private fun positionedTextLinesOf(documentName: String, lines: List<String>) = PositionedTextLines(
-        documentName,
-        listOf(PositionedTextPage(800, 1200, lines.mapIndexed { index, text -> PositionedTextLine(text, TextBounds(40, 40 + index * 30, 760, 60 + index * 30)) })),
-    )
+    private fun positionedTextLinesOf(documentName: String, lines: List<String>): PositionedTextLines {
+        val positionedLines = lines.mapIndexed { index, text ->
+            PositionedTextLine(text, TextBounds(40, 40 + index * 30, 760, 60 + index * 30))
+        }
+        return PositionedTextLines(documentName, listOf(PositionedTextPage(800, 1200, positionedLines)))
+    }
 
     /** The run's history as an indented tree: each step's status, output and logs. */
     private fun describe(record: StepRecord, indent: String): String {
-        val details = listOfNotNull(record.status.name, record.output?.let { "output $it" }, record.error?.let { "error $it" }) + record.logs.map { "log: $it" }
-        return "$indent${record.name}: ${details.joinToString("; ")}" + record.children.joinToString("") { "\n" + describe(it, "$indent  ") }
+        val details = listOfNotNull(
+            record.status.name,
+            record.output?.let { "output $it" },
+            record.error?.let { "error $it" },
+        ) + record.logs.map { "log: $it" }
+        val children = record.children.joinToString("") { "\n" + describe(it, "$indent  ") }
+        return "$indent${record.name}: ${details.joinToString("; ")}$children"
     }
 
     /** A test rule: the value after "<label>:" on any line. */
     private class LabelledValueRule(private val label: String, private val score: Double) : FieldRule<String> {
-        override val name = "$label label"
+        override val name = "labelled $label"
 
         override fun find(buildingBlocks: GenericBuildingBlocks) =
             buildingBlocks.positionedTextLines.pages.flatMap { it.lines }.mapNotNull { line ->
@@ -278,14 +373,34 @@ class RecognitionPipelineFunctionalTest {
     }
 
     private object LibraryCard : EstateItemDefinition("LibraryCard") {
-        val holderName = EstateItemField("holderName", "HolderNames", listOf(LabelledValueRule("Name", 0.9), LabelledValueRule("Card holder", 0.7)), isValid = { true })
-        val cardNumber = EstateItemField("cardNumber", "CardNumbers", listOf(LabelledValueRule("Card No", 0.8)), isValid = { it.length >= 5 })
+        val holderName = EstateItemField(
+            "holderName",
+            "HolderNames",
+            listOf(LabelledValueRule("Name", 0.9), LabelledValueRule("Card holder", 0.7)),
+            isValid = { true },
+        )
+        val cardNumber = EstateItemField(
+            "cardNumber",
+            "CardNumbers",
+            listOf(LabelledValueRule("Card No", 0.8)),
+            isValid = { it.length >= 5 },
+        )
         override val fields = listOf(holderName, cardNumber)
     }
 
     private object MembershipCard : EstateItemDefinition("MembershipCard") {
-        val holderName = EstateItemField("holderName", "HolderNames", listOf(LabelledValueRule("Name", 0.9)), isValid = { true })
-        val memberNumber = EstateItemField("memberNumber", "MemberNumbers", listOf(LabelledValueRule("Member No", 0.6), LabelledValueRule("Membership No", 0.8)), isValid = { true })
+        val holderName = EstateItemField(
+            "holderName",
+            "HolderNames",
+            listOf(LabelledValueRule("Name", 0.9)),
+            isValid = { true },
+        )
+        val memberNumber = EstateItemField(
+            "memberNumber",
+            "MemberNumbers",
+            listOf(LabelledValueRule("Member No", 0.6), LabelledValueRule("Membership No", 0.8)),
+            isValid = { true },
+        )
         override val fields = listOf(holderName, memberNumber)
     }
 }

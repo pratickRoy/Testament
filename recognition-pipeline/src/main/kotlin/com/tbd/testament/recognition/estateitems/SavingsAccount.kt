@@ -1,6 +1,5 @@
 package com.tbd.testament.recognition.estateitems
 
-import com.tbd.testament.recognition.rules.KnownNameRule
 import com.tbd.testament.recognition.rules.TextPatternRule
 import java.math.BigDecimal
 
@@ -34,79 +33,69 @@ private val accountNumberPattern = Regex(
 private class BalancePattern(val pattern: Regex, val score: Double, val name: String)
 
 private val currentBalancePatternsByScore = listOf(
-    Triple("closing", 0.9, "closing balance"),
-    Triple("available", 0.8, "available balance"),
-    Triple("current", 0.75, "current balance"),
-    Triple("clear(?:ed)?", 0.7, "cleared balance"),
-    Triple("ledger", 0.65, "ledger balance"),
+    Triple("closing", 0.9, "labelled closing balance"),
+    Triple("available", 0.8, "labelled available balance"),
+    Triple("current", 0.75, "labelled current balance"),
+    Triple("clear(?:ed)?", 0.7, "labelled cleared balance"),
+    Triple("ledger", 0.65, "labelled ledger balance"),
 ).map { (label, score, name) ->
-    BalancePattern(Regex("""\b$label\s+balance(?:\s+as\s+(?:on|of|at)\s+$DATE)?$LABEL_TO_AMOUNT$AMOUNT""", RegexOption.IGNORE_CASE), score, name)
-} + BalancePattern(Regex("""\bbalance\s+as\s+(?:on|of|at)\s+$DATE$LABEL_TO_AMOUNT$AMOUNT""", RegexOption.IGNORE_CASE), 0.6, "balance as on a date")
-
-// An IFSC code: four letters for the bank, a zero, then six characters for the branch. Group 1 = the bank.
-// Matches: "SBIN0001234" (1 = "SBIN"), "UTIB0000123" (1 = "UTIB")
-private val ifscCodePattern = Regex("""\b([A-Z]{4})0[A-Z0-9]{6}\b""")
-
-private class IndianBank(val name: String, val ifscPrefix: String, val aliases: List<String> = emptyList())
-
-private val indianBanks = listOf(
-    IndianBank("State Bank of India", "SBIN", listOf("SBI")),
-    IndianBank("HDFC Bank", "HDFC"),
-    IndianBank("ICICI Bank", "ICIC"),
-    IndianBank("Axis Bank", "UTIB"),
-    IndianBank("Kotak Mahindra Bank", "KKBK", listOf("Kotak Bank")),
-    IndianBank("Punjab National Bank", "PUNB", listOf("PNB")),
-    IndianBank("Bank of Baroda", "BARB"),
-    IndianBank("Canara Bank", "CNRB"),
-    IndianBank("Union Bank of India", "UBIN"),
-    IndianBank("Bank of India", "BKID"),
-    IndianBank("Indian Bank", "IDIB"),
-    IndianBank("Central Bank of India", "CBIN"),
-    IndianBank("Indian Overseas Bank", "IOBA"),
-    IndianBank("UCO Bank", "UCBA"),
-    IndianBank("Bank of Maharashtra", "MAHB"),
-    IndianBank("Punjab & Sind Bank", "PSIB", listOf("Punjab and Sind Bank")),
-    IndianBank("IDBI Bank", "IBKL"),
-    IndianBank("IndusInd Bank", "INDB"),
-    IndianBank("Yes Bank", "YESB"),
-    IndianBank("IDFC FIRST Bank", "IDFB", listOf("IDFC Bank")),
-    IndianBank("Federal Bank", "FDRL"),
-    IndianBank("South Indian Bank", "SIBL"),
-    IndianBank("RBL Bank", "RATN"),
-    IndianBank("Bandhan Bank", "BDBL"),
-    IndianBank("AU Small Finance Bank", "AUBL"),
-    IndianBank("Karur Vysya Bank", "KVBL"),
-    IndianBank("City Union Bank", "CIUB"),
-    IndianBank("Karnataka Bank", "KARB"),
-    IndianBank("Standard Chartered", "SCBL"),
-    IndianBank("HSBC", "HSBC"),
-    IndianBank("Citibank", "CITI"),
-    IndianBank("DBS Bank", "DBSS"),
+    BalancePattern(
+        Regex(
+            """\b$label\s+balance(?:\s+as\s+(?:on|of|at)\s+$DATE)?$LABEL_TO_AMOUNT$AMOUNT""",
+            RegexOption.IGNORE_CASE,
+        ),
+        score,
+        name,
+    )
+} + BalancePattern(
+    Regex(
+        """\bbalance\s+as\s+(?:on|of|at)\s+$DATE$LABEL_TO_AMOUNT$AMOUNT""",
+        RegexOption.IGNORE_CASE,
+    ),
+    0.6,
+    "labelled balance as on a date",
 )
 
-/** An Indian savings account, from a statement or passbook page. Its rules are today's, ported from the app unchanged. */
+// The account's IFSC code after its label: four letters for the bank, a zero, then six characters for the branch.
+// The label may follow "RTGS/NEFT" with or without a space, and the code may run into the next label, as on HDFC
+// statements. Codes without a label are other banks' in transactions, so they don't count. Group 1 = the bank.
+// Matches: "IFSC: SBIN0001234" (1 = "SBIN"), "IFSC Code: UTIB0000123", "RTGS/NEFT IFSC :HDFC0001234MICR :400240001"
+private val labelledIfscCodePattern = Regex(
+    """(?:(?<![A-Za-z])|(?<=NEFT))IFSC(?:\s+Code)?\s*[:\-]?\s*([A-Z]{4})0[A-Z0-9]{6}""",
+)
+
+/** An Indian savings account, from a statement or passbook page. */
 internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
 
-    // Statements lead with the bank's name; the IFSC code's bank is the fallback
+    // The labelled IFSC code names the bank: every golden statement prints it, while bank names in the text also
+    // belong to the other side of transactions
     val bankName = EstateItemField(
         path = "bankName",
         pluralName = "BankNames",
         rules = listOf(
-            KnownNameRule(indianBanks.associate { bank -> bank.name to listOf(bank.name) + bank.aliases }, score = 0.9, name = "bank name"),
-            TextPatternRule(ifscCodePattern, score = 0.8, name = "IFSC code") { match ->
-                indianBanks.find { it.ifscPrefix == match.groupValues[1] }?.name
-            },
+            TextPatternRule(
+                labelledIfscCodePattern,
+                score = 0.9,
+                name = "labelled IFSC code",
+                { match -> IndianBankNames.byBankCode(match.groupValues[1]) }
+            )
         ),
-        isValid = { bankName -> indianBanks.any { it.name == bankName } },
+        // The only rule takes its names from the IFSC dataset, so every name it finds is a real bank
+        isValid = { true },
     )
 
     // Indian account numbers are 9 to 18 digits; statements often mask all but the last few
     val accountNumber = EstateItemField(
         path = "account.number",
         pluralName = "AccountNumbers",
-        rules = listOf(TextPatternRule(accountNumberPattern, score = 0.9, name = "account number label") { match ->
-            match.groupValues[1].replace("-", "")
-        }),
+        rules = listOf(
+            TextPatternRule(
+                accountNumberPattern,
+                score = 0.9,
+                name = "labelled account number",
+                { match -> match.groupValues[1].replace("-", "") },
+            ),
+        ),
         isValid = { accountNumber -> accountNumber.length in 9..18 && accountNumber.count(Char::isDigit) >= 4 },
     )
 
