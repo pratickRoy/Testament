@@ -1,6 +1,7 @@
 package com.tbd.testament.recognition.estateitems
 
 import com.tbd.testament.recognition.rules.TextPatternRule
+import com.tbd.testament.recognition.rules.TitledNameRule
 import java.math.BigDecimal
 
 // A day, month and year with any common separator.
@@ -64,9 +65,9 @@ private val labelledIfscCodePattern = Regex(
     """(?:(?<![A-Za-z])|(?<=NEFT))IFSC(?:\s+Code)?\s*[:\-]?\s*([A-Z]{4})0[A-Z0-9]{6}""",
 )
 
-// TODO: Update to docs/requirements/Project-V1-bank-accounts-and-deposits.html: a required holder name, the balance's
-//  "as of" date, masked numbers kept as a partial account number, and no "savings" without explicit evidence of the
-//  account type.
+// TODO: Update to docs/requirements/Project-V1-bank-accounts-and-deposits.html: the balance's "as of" date, joint
+//  holders, masked numbers kept as a partial account number, and no "savings" without explicit evidence of the account
+//  type.
 /** An Indian savings account, from a statement or passbook page. */
 internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
 
@@ -104,6 +105,16 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
         isValid = { accountNumber -> accountNumber.length in 9..18 && accountNumber.count(Char::isDigit) >= 4 },
     )
 
+    // Both golden statements print the holder right after a title, "Mr." on IDFC and "MR" on HDFC; other names on
+    // them, in transactions or the nominee's, don't have a title of their own
+    val holderName = EstateItemField(
+        path = "account.holderName",
+        pluralName = "HolderNames",
+        required = true,
+        rules = listOf(TitledNameRule(score = 0.9)),
+        isValid = { holderName -> holderName.any(Char::isLetter) && holderName.none(Char::isDigit) },
+    )
+
     // Any amount a balance label names is a possible balance, overdrawn ones included. Optional: the requirements treat
     // it as a voluntary snapshot, so a statement without a readable balance is still a savings account
     val currentBalance = EstateItemField(
@@ -114,7 +125,7 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
         isValid = { true },
     )
 
-    override val fields = listOf(bankName, accountNumber, currentBalance)
+    override val fields = listOf(bankName, accountNumber, holderName, currentBalance)
 }
 
 private fun readBalance(match: MatchResult): BigDecimal {

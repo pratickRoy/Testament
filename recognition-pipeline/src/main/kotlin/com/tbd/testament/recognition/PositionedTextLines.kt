@@ -2,6 +2,7 @@ package com.tbd.testament.recognition
 
 import com.tbd.testament.pipeline.Step
 import com.tbd.testament.pipeline.StepContext
+import kotlin.math.abs
 
 /** A file the user gave: its name, and where the recognizer can open it, e.g. a content URI. */
 internal data class RawFile(val name: String, val location: String)
@@ -17,6 +18,9 @@ internal data class PositionedTextLine(val text: String, val bounds: TextBounds)
 internal data class TextBounds(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val height get() = bottom - top
     val centerY get() = (top + bottom) / 2
+
+    /** Whether [other] sits on the same row: its middle is within half this line's height of this line's middle. */
+    fun sharesRowWith(other: TextBounds) = abs(other.centerY - centerY) <= height / 2
 }
 
 /** Reads a raw file's text with positions. The app's runs on-device OCR; tests stub it with fixed lines. */
@@ -32,7 +36,9 @@ internal class RawFileToPositionedTextLinesConverter(
 
     override suspend fun run(input: RawFile, context: StepContext): PositionedTextLines {
         val positionedTextLines = recognizer.recognize(input)
-        context.log("read ${positionedTextLines.pages.size} page(s), ${positionedTextLines.pages.sumOf { it.lines.size }} line(s)")
+        val pageCount = positionedTextLines.pages.size
+        val lineCount = positionedTextLines.pages.sumOf { it.lines.size }
+        context.log("read $pageCount page(s), $lineCount line(s)")
         return positionedTextLines
     }
 }
