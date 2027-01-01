@@ -104,6 +104,7 @@ class RecognitionPipelineFunctionalTest {
             "a statement with every field on a labelled line",
             """
             State Bank of India
+            Mr. Asha Rao
             Branch: Koramangala, Bengaluru   IFSC: SBIN0001234
             Account Type: Savings Account
             Account Number: 30123456789
@@ -111,6 +112,7 @@ class RecognitionPipelineFunctionalTest {
             Opening Balance: 10,000.00
             Closing Balance: Rs. 1,23,456.78 Cr
             """,
+            holderNames = listOf("Asha Rao"),
             bankNames = listOf("State Bank of India"),
             accountNumbers = listOf("30123456789"),
             currentBalances = listOf("123456.78"),
@@ -119,6 +121,7 @@ class RecognitionPipelineFunctionalTest {
             "a value on the line after a label ending in a colon",
             """
             HDFC BANK
+            Mr. Asha Rao
             SAVINGS ACCOUNT STATEMENT
             IFSC: HDFC0000123
             A/c No. :
@@ -126,6 +129,7 @@ class RecognitionPipelineFunctionalTest {
             Available Balance :
             ₹ 45,210.50
             """,
+            holderNames = listOf("Asha Rao"),
             bankNames = listOf("HDFC Bank"),
             accountNumbers = listOf("50100123456789"),
             currentBalances = listOf("45210.50"),
@@ -134,11 +138,13 @@ class RecognitionPipelineFunctionalTest {
             "a masked account number and a balance as on a date",
             """
             ICICI Bank Limited
+            Mr. Asha Rao
             IFSC: ICIC0000456
             Savings Account XXXXXXXX4321
             Account No: XXXXXXXX4321
             Balance as on 31/03/2026 : INR 8,900
             """,
+            holderNames = listOf("Asha Rao"),
             bankNames = listOf("ICICI Bank"),
             accountNumbers = listOf("XXXXXXXX4321"),
             currentBalances = listOf("8900"),
@@ -147,10 +153,12 @@ class RecognitionPipelineFunctionalTest {
             "an account number written with hyphens",
             """
             The South Indian Bank Ltd
+            Mr. Asha Rao
             IFSC Code: SIBL0000789
             Account Number - 0123-0530-0004-567
             Closing Balance 2,500.00
             """,
+            holderNames = listOf("Asha Rao"),
             bankNames = listOf("South Indian Bank"),
             accountNumbers = listOf("012305300004567"),
             currentBalances = listOf("2500.00"),
@@ -160,10 +168,12 @@ class RecognitionPipelineFunctionalTest {
             "the IFSC code's label may follow RTGS/NEFT, and the code may run into the next label",
             """
             HDFC BANK LIMITED
+            Mr. Asha Rao
             RTGS/NEFT IFSC :HDFC0001234MICR :400240001
             Account No: 50100123456789
             Closing Balance: 1,000.00
             """,
+            holderNames = listOf("Asha Rao"),
             bankNames = listOf("HDFC Bank"),
             accountNumbers = listOf("50100123456789"),
             currentBalances = listOf("1000.00"),
@@ -172,11 +182,13 @@ class RecognitionPipelineFunctionalTest {
             "an IFSC code in a transaction doesn't name the bank",
             """
             HDFC BANK
+            Mr. Asha Rao
             IFSC: HDFC0000123
             Account No: 50100123456789
             05/12/26  NEFT-SBIN0004567-RAVI KUMAR  500.00
             Closing Balance: 1,000.00
             """,
+            holderNames = listOf("Asha Rao"),
             bankNames = listOf("HDFC Bank"),
             accountNumbers = listOf("50100123456789"),
             currentBalances = listOf("1000.00"),
@@ -185,6 +197,7 @@ class RecognitionPipelineFunctionalTest {
             "a bank named in the text without a labelled IFSC code isn't found",
             """
             Axis Bank
+            Mr. Asha Rao
             Account No: 912010012345678
             Closing Balance: 7,500.00
             """,
@@ -193,10 +206,12 @@ class RecognitionPipelineFunctionalTest {
             "the IFSC code of a bank outside the big banks is named from the IFSC dataset",
             """
             Savings Account Statement
+            Mr. Asha Rao
             IFSC: AACX0000123
             Account No: 912010012345678
             Closing Balance: 1,000.00
             """,
+            holderNames = listOf("Asha Rao"),
             bankNames = listOf("Akhand Anand Co.op Bank"),
             accountNumbers = listOf("912010012345678"),
             currentBalances = listOf("1000.00"),
@@ -205,11 +220,13 @@ class RecognitionPipelineFunctionalTest {
             "a debit balance is negative",
             """
             Punjab National Bank
+            Mr. Asha Rao
             IFSC: PUNB0012300
             Savings Fund Account
             Account Number: 1234567890123456
             Closing Balance: 250.00 Dr
             """,
+            holderNames = listOf("Asha Rao"),
             bankNames = listOf("Punjab National Bank"),
             accountNumbers = listOf("1234567890123456"),
             currentBalances = listOf("-250.00"),
@@ -218,12 +235,14 @@ class RecognitionPipelineFunctionalTest {
             "the closing balance, not the opening balance",
             """
             Axis Bank
+            Mr. Asha Rao
             IFSC: UTIB0000123
             Savings Account
             Account No: 912010012345678
             Opening Balance: 5,000.00
             Closing Balance: 7,500.00
             """,
+            holderNames = listOf("Asha Rao"),
             bankNames = listOf("Axis Bank"),
             accountNumbers = listOf("912010012345678"),
             currentBalances = listOf("7500.00"),
@@ -232,11 +251,13 @@ class RecognitionPipelineFunctionalTest {
             "a statement that never says savings",
             """
             Axis Bank
+            Mr. Asha Rao
             IFSC: UTIB0000123
             Account Statement
             Account No: 912010012345678
             Closing Balance: 7,500.00
             """,
+            holderNames = listOf("Asha Rao"),
             bankNames = listOf("Axis Bank"),
             accountNumbers = listOf("912010012345678"),
             currentBalances = listOf("7500.00"),
@@ -245,11 +266,13 @@ class RecognitionPipelineFunctionalTest {
             "every balance a label names is kept, strongest first",
             """
             Axis Bank
+            Mr. Asha Rao
             IFSC: UTIB0000123
             Account No: 912010012345678
             Closing Balance: 7,500.00
             Available Balance: 7,000.00
             """,
+            holderNames = listOf("Asha Rao"),
             bankNames = listOf("Axis Bank"),
             accountNumbers = listOf("912010012345678"),
             currentBalances = listOf("7500.00", "7000.00"),
@@ -258,10 +281,12 @@ class RecognitionPipelineFunctionalTest {
             "a statement without a balance is still a savings account, since the balance is optional",
             """
             Kotak Mahindra Bank
+            Mr. Asha Rao
             IFSC: KKBK0000958
             Savings Account
             Account No: 1234567890
             """,
+            holderNames = listOf("Asha Rao"),
             bankNames = listOf("Kotak Mahindra Bank"),
             accountNumbers = listOf("1234567890"),
             currentBalances = emptyList(),
@@ -270,6 +295,7 @@ class RecognitionPipelineFunctionalTest {
             "a statement without its account number isn't selected",
             """
             Kotak Mahindra Bank
+            Mr. Asha Rao
             IFSC: KKBK0000958
             Savings Account
             Closing Balance: 1,000.00
@@ -279,6 +305,7 @@ class RecognitionPipelineFunctionalTest {
             "a number too short to be an account number isn't one",
             """
             Canara Bank
+            Mr. Asha Rao
             IFSC: CNRB0001234
             Savings Account
             Account No: 12345
@@ -290,15 +317,87 @@ class RecognitionPipelineFunctionalTest {
             "a balance in a summary table row isn't found yet, though the savings account is",
             """
             Bank of Baroda
+            Mr. Asha Rao
             IFSC: BARB0SAVING
             Savings Account
             Account Number: 12340100012345
             Opening Balance  Total Credits  Total Debits  Closing Balance
             10,000.00  5,000.00  2,000.00  13,000.00
             """,
+            holderNames = listOf("Asha Rao"),
             bankNames = listOf("Bank of Baroda"),
             accountNumbers = listOf("12340100012345"),
             currentBalances = emptyList(),
+        ),
+        // As IDFC statements print it: label, then the titled name, then the next column, on one row
+        savingsAccountCase(
+            "the holder's name after a title, beside its label and the next column",
+            """
+            STATEMENT OF ACCOUNT | IDFC FIRST
+            CUSTOMER NAME | Mr. Asha Rao | ACCOUNT BRANCH | Indiranagar Branch
+            ACCOUNT NO | 912010012345678
+            EMAIL ID | a****@mail.in | IFSC | IDFB0040101
+            Closing Balance: 1,000.00
+            """,
+            holderNames = listOf("Asha Rao"),
+            bankNames = listOf("IDFC FIRST Bank"),
+            accountNumbers = listOf("912010012345678"),
+            currentBalances = listOf("1000.00"),
+        ),
+        // As HDFC statements print it: the title on its own, the name beside it, the other column further along
+        savingsAccountCase(
+            "a title on its own, with the holder's name beside it",
+            """
+            HDFC BANK
+            MR | ASHA RAO | City | : BENGALURU 560001
+            12 MG ROAD BLOCK B
+            Account No | :50100123456789
+            RTGS/NEFT IFSC: HDFC0000123
+            Closing Balance: 1,000.00
+            """,
+            holderNames = listOf("ASHA RAO"),
+            bankNames = listOf("HDFC Bank"),
+            accountNumbers = listOf("50100123456789"),
+            currentBalances = listOf("1000.00"),
+        ),
+        savingsAccountCase(
+            "a title glued inside a transaction isn't a holder",
+            """
+            HDFC BANK
+            Mr. Asha Rao
+            IFSC: HDFC0000123
+            Account No: 50100123456789
+            05/12/26 UPI-MRRAVIKUMAR-ravi@okaxis 500.00
+            Closing Balance: 1,000.00
+            """,
+            holderNames = listOf("Asha Rao"),
+            bankNames = listOf("HDFC Bank"),
+            accountNumbers = listOf("50100123456789"),
+            currentBalances = listOf("1000.00"),
+        ),
+        savingsAccountCase(
+            "a nominee without a title isn't the holder",
+            """
+            IDFC FIRST Bank
+            CUSTOMER NAME | Mr. Asha Rao
+            IFSC: IDFB0040101
+            Account No: 912010012345678
+            NOMINEE NAME | Ravi Kumar
+            Closing Balance: 1,000.00
+            """,
+            holderNames = listOf("Asha Rao"),
+            bankNames = listOf("IDFC FIRST Bank"),
+            accountNumbers = listOf("912010012345678"),
+            currentBalances = listOf("1000.00"),
+        ),
+        savingsAccountCase(
+            "a statement without a titled holder name isn't selected",
+            """
+            Axis Bank
+            IFSC: UTIB0000123
+            Account No: 912010012345678
+            Closing Balance: 7,500.00
+            """,
         ),
     )
 
@@ -306,6 +405,7 @@ class RecognitionPipelineFunctionalTest {
     private fun savingsAccountCase(
         name: String,
         statement: String,
+        holderNames: List<String> = emptyList(),
         bankNames: List<String> = emptyList(),
         accountNumbers: List<String> = emptyList(),
         currentBalances: List<String> = emptyList(),
@@ -315,6 +415,7 @@ class RecognitionPipelineFunctionalTest {
             mapOf(
                 "bankName" to bankNames,
                 "account.number" to accountNumbers,
+                "account.holderName" to holderNames,
                 "account.currentBalance" to currentBalances.map { it.toBigDecimal() },
             ),
         )
@@ -358,10 +459,21 @@ class RecognitionPipelineFunctionalTest {
         candidate.estateItem.fields.associate { field -> field.path to candidate.candidatesOf(field).map { it.value } },
     )
 
-    /** Each line on its own row down the page, as OCR would return a simple document. */
+    /**
+     * Each fixture line on its own row down the page, as OCR would return a simple document. " | " splits a row into
+     * separate OCR lines side by side, as OCR returns the columns of a two-column layout.
+     */
     private fun positionedTextLinesOf(documentName: String, lines: List<String>): PositionedTextLines {
-        val positionedLines = lines.mapIndexed { index, text ->
-            PositionedTextLine(text, TextBounds(40, 40 + index * 30, 760, 60 + index * 30))
+        val positionedLines = lines.flatMapIndexed { row, line ->
+            line.split(" | ").mapIndexed { column, text ->
+                val bounds = TextBounds(
+                    left = 40 + column * 190,
+                    top = 40 + row * 30,
+                    right = 220 + column * 190,
+                    bottom = 60 + row * 30,
+                )
+                PositionedTextLine(text, bounds)
+            }
         }
         return PositionedTextLines(documentName, listOf(PositionedTextPage(800, 1200, positionedLines)))
     }
