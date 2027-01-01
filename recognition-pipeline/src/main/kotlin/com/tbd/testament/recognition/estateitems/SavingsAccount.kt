@@ -64,6 +64,9 @@ private val labelledIfscCodePattern = Regex(
     """(?:(?<![A-Za-z])|(?<=NEFT))IFSC(?:\s+Code)?\s*[:\-]?\s*([A-Z]{4})0[A-Z0-9]{6}""",
 )
 
+// TODO: Update to docs/requirements/Project-V1-bank-accounts-and-deposits.html: a required holder name, an optional
+//  balance with its "as of" date, masked numbers kept as a partial account number, and no "savings" without explicit
+//  evidence of the account type.
 /** An Indian savings account, from a statement or passbook page. */
 internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
 
