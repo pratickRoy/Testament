@@ -14,7 +14,10 @@ internal data class PositionedTextPage(val width: Int, val height: Int, val line
 
 internal data class PositionedTextLine(val text: String, val bounds: TextBounds)
 
-internal data class TextBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
+internal data class TextBounds(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    val height get() = bottom - top
+    val centerY get() = (top + bottom) / 2
+}
 
 /** Reads a raw file's text with positions. The app's runs on-device OCR; tests stub it with fixed lines. */
 internal fun interface PositionedTextLineRecognizer {

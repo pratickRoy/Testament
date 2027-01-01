@@ -12,6 +12,8 @@ navigationCompose = "2.7.7"
 firebaseAuthentication = "23.2.1"
 coroutinesPlayServices = "1.9.0"
 kotlinxCoroutines = "1.9.0"
+# The release built for Kotlin 2.2
+kotlinxSerialization = "1.9.0"
 googleServices = "4.4.1"
 hilt = "2.60.1"
 ksp = "2.3.12"
@@ -38,6 +40,7 @@ androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-te
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
 google-firebase-authentication = { group = "com.google.firebase", name = "firebase-auth", version.ref = "firebaseAuthentication" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "coroutinesPlayServices" }
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
