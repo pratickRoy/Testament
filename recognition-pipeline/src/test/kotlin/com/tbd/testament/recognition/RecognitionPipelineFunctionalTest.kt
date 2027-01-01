@@ -6,7 +6,7 @@ import com.tbd.testament.recognition.estateitems.EstateItemCandidate
 import com.tbd.testament.recognition.estateitems.EstateItemDefinition
 import com.tbd.testament.recognition.estateitems.EstateItemField
 import com.tbd.testament.recognition.estateitems.EstateItemValidityRule
-import com.tbd.testament.recognition.estateitems.EveryFieldHasACandidate
+import com.tbd.testament.recognition.estateitems.EveryRequiredFieldHasACandidate
 import com.tbd.testament.recognition.estateitems.FieldRule
 import com.tbd.testament.recognition.estateitems.FoundValue
 import com.tbd.testament.recognition.estateitems.SavingsAccount
@@ -30,7 +30,7 @@ class RecognitionPipelineFunctionalTest {
         val lines: List<String>,
         val expectedEstateItems: List<ExpectedEstateItem>,
         val estateItems: List<EstateItemDefinition> = listOf(LibraryCard, MembershipCard),
-        val validityRule: EstateItemValidityRule = EveryFieldHasACandidate,
+        val validityRule: EstateItemValidityRule = EveryRequiredFieldHasACandidate,
     )
 
     /** A selected estate item and each field's candidate values, strongest first. */
@@ -255,12 +255,24 @@ class RecognitionPipelineFunctionalTest {
             currentBalances = listOf("7500.00", "7000.00"),
         ),
         savingsAccountCase(
-            "a statement missing its balance isn't selected",
+            "a statement without a balance is still a savings account, since the balance is optional",
             """
             Kotak Mahindra Bank
             IFSC: KKBK0000958
             Savings Account
             Account No: 1234567890
+            """,
+            bankNames = listOf("Kotak Mahindra Bank"),
+            accountNumbers = listOf("1234567890"),
+            currentBalances = emptyList(),
+        ),
+        savingsAccountCase(
+            "a statement without its account number isn't selected",
+            """
+            Kotak Mahindra Bank
+            IFSC: KKBK0000958
+            Savings Account
+            Closing Balance: 1,000.00
             """,
         ),
         savingsAccountCase(
@@ -275,7 +287,7 @@ class RecognitionPipelineFunctionalTest {
         ),
         // Values under their labels in the next row need layout; the label-value pairs building block changes this
         savingsAccountCase(
-            "a balance in a summary table row isn't found yet",
+            "a balance in a summary table row isn't found yet, though the savings account is",
             """
             Bank of Baroda
             IFSC: BARB0SAVING
@@ -284,6 +296,9 @@ class RecognitionPipelineFunctionalTest {
             Opening Balance  Total Credits  Total Debits  Closing Balance
             10,000.00  5,000.00  2,000.00  13,000.00
             """,
+            bankNames = listOf("Bank of Baroda"),
+            accountNumbers = listOf("12340100012345"),
+            currentBalances = emptyList(),
         ),
     )
 
@@ -376,12 +391,14 @@ class RecognitionPipelineFunctionalTest {
         val holderName = EstateItemField(
             "holderName",
             "HolderNames",
+            required = true,
             listOf(LabelledValueRule("Name", 0.9), LabelledValueRule("Card holder", 0.7)),
             isValid = { true },
         )
         val cardNumber = EstateItemField(
             "cardNumber",
             "CardNumbers",
+            required = true,
             listOf(LabelledValueRule("Card No", 0.8)),
             isValid = { it.length >= 5 },
         )
@@ -392,12 +409,14 @@ class RecognitionPipelineFunctionalTest {
         val holderName = EstateItemField(
             "holderName",
             "HolderNames",
+            required = true,
             listOf(LabelledValueRule("Name", 0.9)),
             isValid = { true },
         )
         val memberNumber = EstateItemField(
             "memberNumber",
             "MemberNumbers",
+            required = true,
             listOf(LabelledValueRule("Member No", 0.6), LabelledValueRule("Membership No", 0.8)),
             isValid = { true },
         )

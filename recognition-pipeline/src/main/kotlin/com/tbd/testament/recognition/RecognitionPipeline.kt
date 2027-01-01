@@ -11,7 +11,7 @@ import com.tbd.testament.recognition.estateitems.EstateItemCandidateRanker
 import com.tbd.testament.recognition.estateitems.EstateItemDefinition
 import com.tbd.testament.recognition.estateitems.EstateItemScoringRule
 import com.tbd.testament.recognition.estateitems.EstateItemValidityRule
-import com.tbd.testament.recognition.estateitems.EveryFieldHasACandidate
+import com.tbd.testament.recognition.estateitems.EveryRequiredFieldHasACandidate
 import com.tbd.testament.recognition.estateitems.SumOfBestCandidateScores
 import com.tbd.testament.recognition.estateitems.EstateItemField
 import com.tbd.testament.recognition.estateitems.CandidateValueFinder
@@ -32,7 +32,7 @@ import com.tbd.testament.recognition.estateitems.TopScoringEstateItemCandidateSe
 internal fun recognitionPipeline(
     recognizer: PositionedTextLineRecognizer,
     estateItems: List<EstateItemDefinition>,
-    validityRule: EstateItemValidityRule = EveryFieldHasACandidate,
+    validityRule: EstateItemValidityRule = EveryRequiredFieldHasACandidate,
     scoringRule: EstateItemScoringRule = SumOfBestCandidateScores,
 ): PipelineNode<RawFile, List<EstateItemCandidate>> =
     sequence(
