@@ -64,9 +64,9 @@ private val labelledIfscCodePattern = Regex(
     """(?:(?<![A-Za-z])|(?<=NEFT))IFSC(?:\s+Code)?\s*[:\-]?\s*([A-Z]{4})0[A-Z0-9]{6}""",
 )
 
-// TODO: Update to docs/requirements/Project-V1-bank-accounts-and-deposits.html: a required holder name, an optional
-//  balance with its "as of" date, masked numbers kept as a partial account number, and no "savings" without explicit
-//  evidence of the account type.
+// TODO: Update to docs/requirements/Project-V1-bank-accounts-and-deposits.html: a required holder name, the balance's
+//  "as of" date, masked numbers kept as a partial account number, and no "savings" without explicit evidence of the
+//  account type.
 /** An Indian savings account, from a statement or passbook page. */
 internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
 
@@ -75,6 +75,7 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
     val bankName = EstateItemField(
         path = "bankName",
         pluralName = "BankNames",
+        required = true,
         rules = listOf(
             TextPatternRule(
                 labelledIfscCodePattern,
@@ -91,6 +92,7 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
     val accountNumber = EstateItemField(
         path = "account.number",
         pluralName = "AccountNumbers",
+        required = true,
         rules = listOf(
             TextPatternRule(
                 accountNumberPattern,
@@ -102,10 +104,12 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
         isValid = { accountNumber -> accountNumber.length in 9..18 && accountNumber.count(Char::isDigit) >= 4 },
     )
 
-    // Any amount a balance label names is a possible balance, overdrawn ones included
+    // Any amount a balance label names is a possible balance, overdrawn ones included. Optional: the requirements treat
+    // it as a voluntary snapshot, so a statement without a readable balance is still a savings account
     val currentBalance = EstateItemField(
         path = "account.currentBalance",
         pluralName = "CurrentBalances",
+        required = false,
         rules = currentBalancePatternsByScore.map { TextPatternRule(it.pattern, it.score, it.name, ::readBalance) },
         isValid = { true },
     )

@@ -21,10 +21,12 @@ internal abstract class EstateItemDefinition(val name: String) {
  *
  * @property path where the field sits in the estate item, e.g. `account.number`; names its branch
  * @property pluralName what its steps are named after, e.g. `BankNames` for FindCandidateBankNames
+ * @property required whether a candidate of its estate item needs a value for it to be valid
  */
 internal class EstateItemField<T : Any>(
     val path: String,
     val pluralName: String,
+    val required: Boolean,
     val rules: List<FieldRule<T>>,
     val isValid: (T) -> Boolean,
 )

@@ -10,10 +10,11 @@ internal fun interface EstateItemValidityRule {
     fun reasonsInvalid(candidate: EstateItemCandidate): List<String>
 }
 
-/** The current rule: every field must have at least one candidate. */
-internal object EveryFieldHasACandidate : EstateItemValidityRule {
-    override fun reasonsInvalid(candidate: EstateItemCandidate) =
-        candidate.estateItem.fields.filter { candidate.candidatesOf(it).isEmpty() }.map { "${it.path} found nothing" }
+/** The current rule: every required field must have at least one candidate; optional fields may be empty. */
+internal object EveryRequiredFieldHasACandidate : EstateItemValidityRule {
+    override fun reasonsInvalid(candidate: EstateItemCandidate) = candidate.estateItem.fields
+        .filter { it.required && candidate.candidatesOf(it).isEmpty() }
+        .map { "${it.path} found nothing" }
 }
 
 /**
