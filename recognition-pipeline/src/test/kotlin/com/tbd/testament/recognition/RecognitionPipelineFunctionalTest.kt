@@ -521,35 +521,33 @@ class RecognitionPipelineFunctionalTest {
         val holderName = EstateItemField(
             "holderName",
             "HolderNames",
-            required = true,
             listOf(LabelledValueRule("Name", 0.9), LabelledValueRule("Card holder", 0.7)),
             isValid = { true },
         )
         val cardNumber = EstateItemField(
             "cardNumber",
             "CardNumbers",
-            required = true,
             listOf(LabelledValueRule("Card No", 0.8)),
             isValid = { it.length >= 5 },
         )
         override val fields = listOf(holderName, cardNumber)
+        override val requiredFields = listOf(holderName, cardNumber)
     }
 
     private object MembershipCard : EstateItemDefinition("MembershipCard") {
         val holderName = EstateItemField(
             "holderName",
             "HolderNames",
-            required = true,
             listOf(LabelledValueRule("Name", 0.9)),
             isValid = { true },
         )
         val memberNumber = EstateItemField(
             "memberNumber",
             "MemberNumbers",
-            required = true,
             listOf(LabelledValueRule("Member No", 0.6), LabelledValueRule("Membership No", 0.8)),
             isValid = { true },
         )
         override val fields = listOf(holderName, memberNumber)
+        override val requiredFields = listOf(holderName, memberNumber)
     }
 }

@@ -86,7 +86,6 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
     val bankName = EstateItemField(
         path = "bankName",
         pluralName = "BankNames",
-        required = true,
         rules = listOf(
             TextPatternRule(
                 labelledIfscCodePattern,
@@ -104,7 +103,6 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
     val accountNumber = EstateItemField(
         path = "account.number",
         pluralName = "AccountNumbers",
-        required = false,
         rules = listOf(labelledAccountNumberRule),
         isValid = { accountNumber -> accountNumber.length in 9..18 && accountNumber.all(Char::isDigit) },
     )
@@ -114,7 +112,6 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
     val partialAccountNumber = EstateItemField(
         path = "account.partialNumber",
         pluralName = "PartialAccountNumbers",
-        required = false,
         rules = listOf(labelledAccountNumberRule),
         isValid = { partialNumber ->
             partialNumber.any { it in MASK_CHARACTERS } && partialNumber.count(Char::isDigit) >= 4
@@ -126,7 +123,6 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
     val holderName = EstateItemField(
         path = "account.holderName",
         pluralName = "HolderNames",
-        required = true,
         rules = listOf(TitledNameRule(score = 0.9)),
         isValid = { holderName -> holderName.any(Char::isLetter) && holderName.none(Char::isDigit) },
     )
@@ -136,15 +132,15 @@ internal object SavingsAccount : EstateItemDefinition("SavingsAccount") {
     val currentBalance = EstateItemField(
         path = "account.currentBalance",
         pluralName = "CurrentBalances",
-        required = false,
         rules = currentBalancePatternsByScore.map { TextPatternRule(it.pattern, it.score, it.name, ::readBalance) },
         isValid = { true },
     )
 
     override val fields = listOf(bankName, accountNumber, partialAccountNumber, holderName, currentBalance)
 
-    // A statement with only a masked number is still a savings account, saved with a reminder for the full number
-    override val requiredAlternatives = listOf(listOf(accountNumber, partialAccountNumber))
+    // The requirements' complete savings account is bank, holder and full number; a masked number alone still makes a
+    // savings account, saved with a reminder for the full number. The balance is optional
+    override val requiredFields = listOf(bankName, holderName, accountNumber or partialAccountNumber)
 }
 
 private fun readBalance(match: MatchResult): BigDecimal {

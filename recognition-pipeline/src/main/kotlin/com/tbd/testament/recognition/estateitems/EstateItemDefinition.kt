@@ -12,10 +12,10 @@ internal abstract class EstateItemDefinition(val name: String) {
     abstract val fields: List<EstateItemField<*>>
 
     /**
-     * Groups of fields where at least one must have a candidate, e.g. a full or a partial account number. Each field
-     * in a group is itself not required.
+     * What a candidate needs found to be valid: each entry is met when any of its fields has a candidate, e.g.
+     * `listOf(bankName, accountNumber or partialAccountNumber)`. A field in no entry is optional.
      */
-    open val requiredAlternatives: List<List<EstateItemField<*>>> = emptyList()
+    abstract val requiredFields: List<AnyOfFields>
 
     // Validity and scoring are pipeline-wide rules, not per estate item (see EstateItemValidityRule and
     // EstateItemScoringRule). If an edge case ever needs an item-specific rule, an open hook here is the place to
@@ -27,15 +27,25 @@ internal abstract class EstateItemDefinition(val name: String) {
  *
  * @property path where the field sits in the estate item, e.g. `account.number`; names its branch
  * @property pluralName what its steps are named after, e.g. `BankNames` for FindCandidateBankNames
- * @property required whether a candidate of its estate item needs a value for it to be valid
  */
 internal class EstateItemField<T : Any>(
     val path: String,
     val pluralName: String,
-    val required: Boolean,
     val rules: List<FieldRule<T>>,
     val isValid: (T) -> Boolean,
-)
+) : AnyOfFields {
+    override val fields get() = listOf(this)
+}
+
+/** Met when any one of [fields] has a candidate. A field on its own is "any of" just itself. */
+internal interface AnyOfFields {
+    val fields: List<EstateItemField<*>>
+}
+
+/** Either field, or any further one chained with `or`, e.g. `accountNumber or partialAccountNumber`. */
+internal infix fun AnyOfFields.or(other: AnyOfFields): AnyOfFields = object : AnyOfFields {
+    override val fields = this@or.fields + other.fields
+}
 
 /** One way of finding a field's values in the building blocks. A new approach is a new implementation. */
 internal interface FieldRule<T : Any> {

@@ -10,21 +10,11 @@ internal fun interface EstateItemValidityRule {
     fun reasonsInvalid(candidate: EstateItemCandidate): List<String>
 }
 
-/**
- * The current rule: every required field, and at least one field of every group of required alternatives, must have a
- * candidate; optional fields may be empty.
- */
+/** The current rule: each of the estate item's required fields is met, any of its fields having a candidate. */
 internal object EveryRequirementHasACandidate : EstateItemValidityRule {
-    override fun reasonsInvalid(candidate: EstateItemCandidate): List<String> {
-        val estateItem = candidate.estateItem
-        val emptyRequiredFields = estateItem.fields
-            .filter { it.required && candidate.candidatesOf(it).isEmpty() }
-            .map { "${it.path} found nothing" }
-        val emptyAlternatives = estateItem.requiredAlternatives
-            .filter { group -> group.all { candidate.candidatesOf(it).isEmpty() } }
-            .map { group -> group.joinToString(" or ") { it.path } + " found nothing" }
-        return emptyRequiredFields + emptyAlternatives
-    }
+    override fun reasonsInvalid(candidate: EstateItemCandidate) = candidate.estateItem.requiredFields
+        .filter { requirement -> requirement.fields.all { candidate.candidatesOf(it).isEmpty() } }
+        .map { requirement -> requirement.fields.joinToString(" or ") { it.path } + " found nothing" }
 }
 
 /**
