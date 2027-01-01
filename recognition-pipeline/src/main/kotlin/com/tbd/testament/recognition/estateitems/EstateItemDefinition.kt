@@ -11,6 +11,12 @@ internal abstract class EstateItemDefinition(val name: String) {
     /** Every field, in the order the estate item declares them. */
     abstract val fields: List<EstateItemField<*>>
 
+    /**
+     * Groups of fields where at least one must have a candidate, e.g. a full or a partial account number. Each field
+     * in a group is itself not required.
+     */
+    open val requiredAlternatives: List<List<EstateItemField<*>>> = emptyList()
+
     // Validity and scoring are pipeline-wide rules, not per estate item (see EstateItemValidityRule and
     // EstateItemScoringRule). If an edge case ever needs an item-specific rule, an open hook here is the place to
     // consider it.
@@ -55,12 +61,19 @@ internal class RankedFieldCandidatesEntry(val field: EstateItemField<*>, val can
  * What one estate item's rules found in a document: every field's ranked candidates, and a score from the pipeline's
  * scoring rule. Whether it's valid is decided by the next step, with the pipeline's validity rule.
  */
-internal class EstateItemCandidate(val estateItem: EstateItemDefinition, private val rankedFields: List<RankedFieldCandidatesEntry>, val score: Double) {
+internal class EstateItemCandidate(
+    val estateItem: EstateItemDefinition,
+    private val rankedFields: List<RankedFieldCandidatesEntry>,
+    val score: Double,
+) {
 
     // Safe as long as each field's candidates are labelled with that field, which is how they're ranked
     @Suppress("UNCHECKED_CAST")
     fun <T : Any> candidatesOf(field: EstateItemField<T>): List<FieldCandidate<T>> =
         rankedFields.single { it.field === field }.candidates as List<FieldCandidate<T>>
 
-    override fun toString() = "${estateItem.name}(score=$score, " + rankedFields.joinToString { "${it.field.path}=${it.candidates.map { candidate -> candidate.value }}" } + ")"
+    override fun toString(): String {
+        val fields = rankedFields.joinToString { entry -> "${entry.field.path}=${entry.candidates.map { it.value }}" }
+        return "${estateItem.name}(score=$score, $fields)"
+    }
 }

@@ -11,7 +11,7 @@ import com.tbd.testament.recognition.estateitems.EstateItemCandidateRanker
 import com.tbd.testament.recognition.estateitems.EstateItemDefinition
 import com.tbd.testament.recognition.estateitems.EstateItemScoringRule
 import com.tbd.testament.recognition.estateitems.EstateItemValidityRule
-import com.tbd.testament.recognition.estateitems.EveryRequiredFieldHasACandidate
+import com.tbd.testament.recognition.estateitems.EveryRequirementHasACandidate
 import com.tbd.testament.recognition.estateitems.SumOfBestCandidateScores
 import com.tbd.testament.recognition.estateitems.EstateItemField
 import com.tbd.testament.recognition.estateitems.CandidateValueFinder
@@ -32,14 +32,17 @@ import com.tbd.testament.recognition.estateitems.TopScoringEstateItemCandidateSe
 internal fun recognitionPipeline(
     recognizer: PositionedTextLineRecognizer,
     estateItems: List<EstateItemDefinition>,
-    validityRule: EstateItemValidityRule = EveryRequiredFieldHasACandidate,
+    validityRule: EstateItemValidityRule = EveryRequirementHasACandidate,
     scoringRule: EstateItemScoringRule = SumOfBestCandidateScores,
 ): PipelineNode<RawFile, List<EstateItemCandidate>> =
     sequence(
         "RecognizeDocument",
         task(RawFileToPositionedTextLinesConverter(recognizer)) then
             task(GenericBuildingBlockIdentifier()) then
-            parallel("CheckEachEstateItemType", estateItems.map { estateItemBranch(it, validityRule, scoringRule) }) then
+            parallel(
+                "CheckEachEstateItemType",
+                estateItems.map { estateItemBranch(it, validityRule, scoringRule) },
+            ) then
             task(EstateItemCandidateRanker()) then
             task(TopScoringEstateItemCandidateSelector()),
     )
@@ -58,7 +61,9 @@ private fun estateItemBranch(
     )
 
 /** One field's branch: find, filter invalid, merge duplicates, rank. */
-private fun <T : Any> fieldBranch(field: EstateItemField<T>): PipelineNode<GenericBuildingBlocks, RankedFieldCandidatesEntry> =
+private fun <T : Any> fieldBranch(
+    field: EstateItemField<T>,
+): PipelineNode<GenericBuildingBlocks, RankedFieldCandidatesEntry> =
     sequence(
         field.path,
         task(CandidateValueFinder(field)) then

@@ -10,11 +10,21 @@ internal fun interface EstateItemValidityRule {
     fun reasonsInvalid(candidate: EstateItemCandidate): List<String>
 }
 
-/** The current rule: every required field must have at least one candidate; optional fields may be empty. */
-internal object EveryRequiredFieldHasACandidate : EstateItemValidityRule {
-    override fun reasonsInvalid(candidate: EstateItemCandidate) = candidate.estateItem.fields
-        .filter { it.required && candidate.candidatesOf(it).isEmpty() }
-        .map { "${it.path} found nothing" }
+/**
+ * The current rule: every required field, and at least one field of every group of required alternatives, must have a
+ * candidate; optional fields may be empty.
+ */
+internal object EveryRequirementHasACandidate : EstateItemValidityRule {
+    override fun reasonsInvalid(candidate: EstateItemCandidate): List<String> {
+        val estateItem = candidate.estateItem
+        val emptyRequiredFields = estateItem.fields
+            .filter { it.required && candidate.candidatesOf(it).isEmpty() }
+            .map { "${it.path} found nothing" }
+        val emptyAlternatives = estateItem.requiredAlternatives
+            .filter { group -> group.all { candidate.candidatesOf(it).isEmpty() } }
+            .map { group -> group.joinToString(" or ") { it.path } + " found nothing" }
+        return emptyRequiredFields + emptyAlternatives
+    }
 }
 
 /**
@@ -27,5 +37,6 @@ internal fun interface EstateItemScoringRule {
 
 /** The current formula: each field's best candidate score, summed; a field that found nothing adds 0. */
 internal object SumOfBestCandidateScores : EstateItemScoringRule {
-    override fun score(fields: List<RankedFieldCandidatesEntry>) = fields.sumOf { it.candidates.firstOrNull()?.score ?: 0.0 }
+    override fun score(fields: List<RankedFieldCandidatesEntry>) =
+        fields.sumOf { it.candidates.firstOrNull()?.score ?: 0.0 }
 }
