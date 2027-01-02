@@ -18,6 +18,7 @@ internal data class PositionedTextLine(val text: String, val bounds: TextBounds)
 internal data class TextBounds(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val height get() = bottom - top
     val centerY get() = (top + bottom) / 2
+    val centerX get() = (left + right) / 2
 
     /** Whether [other] sits on the same row: its middle is within half this line's height of this line's middle. */
     fun sharesRowWith(other: TextBounds) = abs(other.centerY - centerY) <= height / 2

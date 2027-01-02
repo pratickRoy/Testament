@@ -10,6 +10,7 @@ import com.tbd.testament.recognition.estateitems.EveryRequirementHasACandidate
 import com.tbd.testament.recognition.estateitems.FieldRule
 import com.tbd.testament.recognition.estateitems.FoundValue
 import com.tbd.testament.recognition.estateitems.SavingsAccount
+import com.tbd.testament.recognition.tables.Table
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,7 +24,9 @@ class RecognitionPipelineFunctionalTest {
 
     /**
      * A document's lines and the estate items it should select. [estateItems] are the ones its pipeline checks, the
-     * test-only cards unless the case is about a real estate item; [validityRule] picks the pipeline's rule.
+     * test-only cards unless the case is about a real estate item; [validityRule] picks the pipeline's rule. When the
+     * layout matters, [pages] gives each OCR line's position instead of [lines], and [expectedTables] the tables the
+     * building blocks should hold.
      */
     private class PipelineCase(
         val name: String,
@@ -31,6 +34,8 @@ class RecognitionPipelineFunctionalTest {
         val expectedEstateItems: List<ExpectedEstateItem>,
         val estateItems: List<EstateItemDefinition> = listOf(LibraryCard, MembershipCard),
         val validityRule: EstateItemValidityRule = EveryRequirementHasACandidate,
+        val pages: List<List<PositionedTextLine>>? = null,
+        val expectedTables: List<Table>? = null,
     )
 
     /** A selected estate item and each field's candidate values, strongest first. */
@@ -92,7 +97,7 @@ class RecognitionPipelineFunctionalTest {
                     if (candidate.score > 0) emptyList() else listOf("found nothing at all")
                 },
             ),
-        ) + savingsAccountCases
+        ) + savingsAccountCases + tableCases
     }
 
     /**
@@ -444,6 +449,199 @@ class RecognitionPipelineFunctionalTest {
         ),
     )
 
+    /**
+     * The tables building block's cases, one per edge case IdentifyTables handles, laid out as the golden statements
+     * print their tables, with made-up values.
+     */
+    private val tableCases = listOf(
+        // As IDFC prints its summary: right-aligned amounts sit offset from their wider labels
+        tableCase(
+            "a summary's values offset from their headers each land under the nearest one",
+            page(
+                line("Opening Balance", 200, 100), line("Total Debit", 650, 100),
+                line("Total Credit", 1070, 100), line("Closing Balance", 1460, 100),
+                line("10,000.00", 350, 130), line("2,000.00", 785, 130),
+                line("5,000.00", 1200, 130), line("13,000.00", 1600, 130),
+            ),
+            Table(
+                pages = listOf(1),
+                headers = listOf("Opening Balance", "Total Debit", "Total Credit", "Closing Balance"),
+                rows = listOf(listOf("10,000.00", "2,000.00", "5,000.00", "13,000.00")),
+                repeatedOnPages = emptyList(),
+            ),
+        ),
+        // As HDFC prints its summary: no value under "Cr Count"
+        tableCase(
+            "a header with no value under it leaves its cell empty",
+            page(
+                line("Opening Balance", 380, 100), line("Dr Count", 830, 100), line("Cr Count", 1030, 100),
+                line("Debits", 1210, 100), line("Credits", 1430, 100), line("Closing Bal", 1630, 100),
+                line("9,999,999.99", 400, 130), line("12", 860, 130), line("999,999.99", 1190, 130),
+                line("9.99", 1440, 130), line("999,999,.99", 1635, 130),
+            ),
+            Table(
+                pages = listOf(1),
+                headers = listOf("Opening Balance", "Dr Count", "Cr Count", "Debits", "Credits", "Closing Bal"),
+                rows = listOf(listOf("9,999,999.99", "12", null, "999,999.99", "9.99", "999,999,.99")),
+                repeatedOnPages = emptyList(),
+            ),
+        ),
+        tableCase(
+            "a table ends at a gap, even with text below it",
+            page(
+                line("Opening Balance", 200, 100), line("Total Debit", 650, 100), line("Closing Balance", 1460, 100),
+                line("10,000.00", 250, 130), line("2,000.00", 700, 130), line("8,000.00", 1500, 130),
+                line("This is a computer generated statement", 200, 200),
+            ),
+            Table(
+                pages = listOf(1),
+                headers = listOf("Opening Balance", "Total Debit", "Closing Balance"),
+                rows = listOf(listOf("10,000.00", "2,000.00", "8,000.00")),
+                repeatedOnPages = emptyList(),
+            ),
+        ),
+        // As IDFC prints its transactions' headers: "Transaction" above "Date", "Cheque" above "No"
+        tableCase(
+            "a header written over three lines joins into one header row",
+            page(
+                line("Transaction", 140, 100), line("Cheque", 920, 100),
+                line("Value Date", 390, 115), line("Particulars", 660, 115), line("Debit", 1140, 115),
+                line("Credit", 1370, 115), line("Balance", 1600, 115),
+                line("Date", 180, 130), line("No", 950, 130),
+                line("01/12/26", 140, 170), line("01/12/26", 390, 170), line("NEFT RAVI", 660, 170),
+                line("500.00", 1140, 170), line("9,500.00", 1600, 170),
+            ),
+            Table(
+                pages = listOf(1),
+                headers = listOf(
+                    "Transaction Date", "Value Date", "Particulars", "Cheque No", "Debit", "Credit", "Balance",
+                ),
+                rows = listOf(listOf("01/12/26", "01/12/26", "NEFT RAVI", null, "500.00", null, "9,500.00")),
+                repeatedOnPages = emptyList(),
+            ),
+        ),
+        // As HDFC's header reads when OCR takes "Value Dt" and "Withdrawal Amt." as one piece
+        tableCase(
+            "a header OCR read as one piece over two columns is split by the values under it",
+            page(
+                line("Date", 100, 100), line("Narration", 300, 100), line("Value Dt Withdrawal Amt.", 700, 100),
+                line("Balance", 1200, 100),
+                line("01/12/26", 100, 130), line("NEFT RAVI", 300, 130), line("01/12/26", 700, 130),
+                line("500.00", 880, 130), line("9,500.00", 1200, 130),
+                line("02/12/26", 100, 160), line("NEFT ASHA", 300, 160), line("02/12/26", 700, 160),
+                line("250.00", 880, 160), line("9,250.00", 1200, 160),
+            ),
+            Table(
+                pages = listOf(1),
+                headers = listOf("Date", "Narration", "Value Dt", "Withdrawal Amt.", "Balance"),
+                rows = listOf(
+                    listOf("01/12/26", "NEFT RAVI", "01/12/26", "500.00", "9,500.00"),
+                    listOf("02/12/26", "NEFT ASHA", "02/12/26", "250.00", "9,250.00"),
+                ),
+                repeatedOnPages = emptyList(),
+            ),
+        ),
+        // As HDFC's narrations wrap
+        tableCase(
+            "a narration wrapping onto the next line joins its row",
+            page(
+                line("Date", 100, 100), line("Narration", 300, 100),
+                line("Amount", 900, 100), line("Balance", 1200, 100),
+                line("01/12/26", 100, 130), line("NEFT-SBIN0004567-RAVI", 300, 130), line("500.00", 900, 130),
+                line("9,500.00", 1200, 130),
+                line("KUMAR RENT", 300, 160),
+                line("02/12/26", 100, 190), line("SALARY", 300, 190), line("3,000.00", 900, 190),
+                line("12,500.00", 1200, 190),
+            ),
+            Table(
+                pages = listOf(1),
+                headers = listOf("Date", "Narration", "Amount", "Balance"),
+                rows = listOf(
+                    listOf("01/12/26", "NEFT-SBIN0004567-RAVI KUMAR RENT", "500.00", "9,500.00"),
+                    listOf("02/12/26", "SALARY", "3,000.00", "12,500.00"),
+                ),
+                repeatedOnPages = emptyList(),
+            ),
+        ),
+        tableCase(
+            "a table carried onto the next page joins into one",
+            page(
+                line("Statement of account", 100, 100),
+                line("Date", 100, 200), line("Narration", 300, 200), line("Balance", 1200, 200),
+                line("01/12/26", 100, 230), line("NEFT RAVI", 300, 230), line("9,500.00", 1200, 230),
+                line("02/12/26", 100, 260), line("SALARY", 300, 260), line("12,500.00", 1200, 260),
+            ),
+            page(
+                line("Date", 100, 100), line("Narration", 300, 100), line("Balance", 1200, 100),
+                line("03/12/26", 100, 130), line("UPI ASHA", 300, 130), line("12,000.00", 1200, 130),
+            ),
+            Table(
+                pages = listOf(1, 2),
+                headers = listOf("Date", "Narration", "Balance"),
+                rows = listOf(
+                    listOf("01/12/26", "NEFT RAVI", "9,500.00"),
+                    listOf("02/12/26", "SALARY", "12,500.00"),
+                    listOf("03/12/26", "UPI ASHA", "12,000.00"),
+                ),
+                repeatedOnPages = emptyList(),
+            ),
+        ),
+        // As IDFC prints its summary above the transactions on every page
+        tableCase(
+            "a summary printed on every page is marked as repeated, not joined",
+            page(
+                line("Opening Balance", 200, 100), line("Total Debit", 650, 100), line("Closing Balance", 1460, 100),
+                line("10,000.00", 250, 130), line("2,000.00", 700, 130), line("8,000.00", 1500, 130),
+                line("Date", 100, 300), line("Narration", 300, 300), line("Balance", 1200, 300),
+                line("01/12/26", 100, 330), line("NEFT RAVI", 300, 330), line("9,500.00", 1200, 330),
+            ),
+            page(
+                line("Opening Balance", 200, 100), line("Total Debit", 650, 100), line("Closing Balance", 1460, 100),
+                line("10,000.00", 250, 130), line("2,000.00", 700, 130), line("8,000.00", 1500, 130),
+                line("Date", 100, 300), line("Narration", 300, 300), line("Balance", 1200, 300),
+                line("02/12/26", 100, 330), line("SALARY", 300, 330), line("8,000.00", 1200, 330),
+            ),
+            Table(
+                pages = listOf(1),
+                headers = listOf("Opening Balance", "Total Debit", "Closing Balance"),
+                rows = listOf(listOf("10,000.00", "2,000.00", "8,000.00")),
+                repeatedOnPages = listOf(1, 2),
+            ),
+            Table(
+                pages = listOf(1, 2),
+                headers = listOf("Date", "Narration", "Balance"),
+                rows = listOf(listOf("01/12/26", "NEFT RAVI", "9,500.00"), listOf("02/12/26", "SALARY", "8,000.00")),
+                repeatedOnPages = emptyList(),
+            ),
+            Table(
+                pages = listOf(2),
+                headers = listOf("Opening Balance", "Total Debit", "Closing Balance"),
+                rows = listOf(listOf("10,000.00", "2,000.00", "8,000.00")),
+                repeatedOnPages = listOf(1, 2),
+            ),
+        ),
+    )
+
+    /** A layout case: the OCR lines of each page, and the tables the building blocks should hold. */
+    private fun tableCase(name: String, vararg pagesAndTables: Any): PipelineCase {
+        @Suppress("UNCHECKED_CAST")
+        val pages = pagesAndTables.filterIsInstance<List<*>>() as List<List<PositionedTextLine>>
+        return PipelineCase(
+            name,
+            lines = emptyList(),
+            expectedEstateItems = emptyList(),
+            estateItems = emptyList(),
+            pages = pages,
+            expectedTables = pagesAndTables.filterIsInstance<Table>(),
+        )
+    }
+
+    private fun page(vararg lines: PositionedTextLine) = lines.toList()
+
+    /** An OCR line at [left], [top], ten pixels per character wide and twenty tall. */
+    private fun line(text: String, left: Int, top: Int) =
+        PositionedTextLine(text, TextBounds(left, top, left + text.length * 10, top + 20))
+
     /** A savings account case; with no expected values, nothing should be selected. */
     private fun savingsAccountCase(
         name: String,
@@ -490,14 +688,31 @@ class RecognitionPipelineFunctionalTest {
     }
 
     private fun failureOf(case: PipelineCase): String? {
-        val recognizer = PositionedTextLineRecognizer { rawFile -> positionedTextLinesOf(rawFile.name, case.lines) }
+        val recognizer = PositionedTextLineRecognizer { rawFile ->
+            val pages = case.pages
+            if (pages == null) {
+                positionedTextLinesOf(rawFile.name, case.lines)
+            } else {
+                PositionedTextLines(rawFile.name, pages.map { PositionedTextPage(2000, 2400, it) })
+            }
+        }
         val pipeline = recognitionPipeline(recognizer, case.estateItems, case.validityRule)
         val execution = runBlocking { PipelineRunner().run(pipeline, RawFile(case.name, "fixture")) }
         val selectedEstateItems = if (execution.isSuccessful) execution.output.map(::expectedEstateItemOf) else null
-        if (selectedEstateItems == case.expectedEstateItems) return null
+        val tables = buildingBlocksOf(execution.history)?.tables
+        val tablesAsExpected = case.expectedTables == null || tables == case.expectedTables
+        if (selectedEstateItems == case.expectedEstateItems && tablesAsExpected) return null
         val selected = selectedEstateItems ?: "nothing: ${execution.failure}"
-        return "${case.name}\n  expected ${case.expectedEstateItems}\n  selected $selected\n" +
+        val tablesReport =
+            if (tablesAsExpected) "" else "  expected tables ${case.expectedTables}\n  found tables ${tables}\n"
+        return "${case.name}\n  expected ${case.expectedEstateItems}\n  selected $selected\n$tablesReport" +
             describe(execution.history, indent = "  ")
+    }
+
+    /** The building blocks step 2 produced, read from the run's history. */
+    private fun buildingBlocksOf(history: StepRecord): GenericBuildingBlocks? {
+        val assembled = history.withDescendants().firstOrNull { it.name == "AssembleGenericBuildingBlocks" }
+        return assembled?.output as GenericBuildingBlocks?
     }
 
     private fun expectedEstateItemOf(candidate: EstateItemCandidate) = ExpectedEstateItem(

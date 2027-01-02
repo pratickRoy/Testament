@@ -38,7 +38,7 @@ internal fun recognitionPipeline(
     sequence(
         "RecognizeDocument",
         task(RawFileToPositionedTextLinesConverter(recognizer)) then
-            task(GenericBuildingBlockIdentifier()) then
+            identifyGenericBuildingBlocks() then
             parallel(
                 "CheckEachEstateItemType",
                 estateItems.map { estateItemBranch(it, validityRule, scoringRule) },
